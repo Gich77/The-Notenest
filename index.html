@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1e8">
+  <title>Good Things — A graduation guestbook</title>
+  <style>
+    :root {
+      --paper: #f6f1e8;
+      --card: #e8dbbbf7;
+      --ink: #24342d;
+      --muted: #e4af87ef;
+      --green: #7d5523c9;
+      --green-dark: #a0764f;
+      --coral: #e98269;
+      --yellow: #fedf9d;
+      --line: #e7e0d4;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .page { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    .topbar { height: 82px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50% 50% 50% 12px; background: var(--coral); color: white; font-size: 17px; transform: rotate(-8deg); }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .text-button, .share-button { border: 0; background: transparent; color: var(--ink); font-size: 13px; font-weight: 650; padding: 10px 12px; }
+    .share-button { border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+
+    .hero {
+      min-height: 372px;
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      align-items: center;
+      gap: 30px;
+      padding: 45px 7.5%;
+      overflow: hidden;
+      position: relative;
+      border-radius: 8px 8px 90px 8px;
+      color: #fffdf8;
+      background: var(--green);
+    }
+    .hero:before, .hero:after { content: ""; position: absolute; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; pointer-events: none; }
+    .hero:before { width: 390px; height: 390px; right: -100px; top: -225px; }
+    .hero:after { width: 250px; height: 250px; right: -28px; top: -155px; }
+    .hero-copy { position: relative; z-index: 1; }
+    .eyebrow { color: #d7ddc9; font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 16px 0 14px; max-width: 560px; font-family: var(--serif); font-size: clamp(43px, 6vw, 70px); line-height: .98; font-weight: 400; letter-spacing: -.045em; }
+    h1 span { color: var(--yellow); font-style: italic; }
+    .hero-copy p { margin: 0; color: #e3e8dd; font-size: 15px; line-height: 1.7; max-width: 400px; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 25px; }
+    .primary-button, .outline-button { min-height: 46px; padding: 0 19px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+    .primary-button { color: var(--ink); background: var(--yellow); border: 1px solid var(--yellow); }
+    .outline-button { color: white; border: 1px solid rgba(255,255,255,.4); background: transparent; }
+    .hero-art { min-height: 245px; position: relative; display: grid; place-items: center; }
+    .sun { width: 204px; height: 204px; border-radius: 50%; background: var(--coral); position: absolute; right: 12%; top: 3px; }
+    .sun:before { content: ""; position: absolute; inset: 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; }
+    .book { width: 152px; height: 189px; position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 21px 17px; background: #f7e9ce; border-radius: 4px 13px 13px 4px; color: var(--green-dark); box-shadow: 12px 13px 0 rgba(26,52,40,.28); transform: rotate(7deg); }
+    .book:after { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; border-left: 1px solid rgba(36,52,45,.15); }
+    .book small { font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .book strong { font-family: var(--serif); font-size: 25px; font-weight: 400; line-height: 1.04; }
+    .book span { font-size: 10px; }
+    .spark { position: absolute; z-index: 2; color: var(--yellow); font-size: 28px; }
+    .spark.one { right: 3%; top: 29%; }
+    .spark.two { left: 13%; bottom: 13%; color: #f6d8c8; font-size: 19px; }
+    .art-note { position: absolute; right: 3%; bottom: 5%; color: #d7ddc9; font-family: var(--serif); font-size: 14px; font-style: italic; transform: rotate(-7deg); }
+
+    .event-meta { display: grid; grid-template-columns: repeat(3, 1fr); margin: 20px 0 65px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,253,248,.58); }
+    .meta-item { padding: 18px 22px; display: flex; align-items: center; gap: 12px; }
+    .meta-item + .meta-item { border-left: 1px solid var(--line); }
+    .meta-icon { font-size: 19px; }
+    .meta-label { display: block; color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .meta-value { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+
+    .guestbook { padding-bottom: 70px; }
+    .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 23px; }
+    .section-heading .eyebrow { color: var(--coral); }
+    h2 { margin: 8px 0 0; font-family: var(--serif); font-size: clamp(32px, 4vw, 46px); line-height: 1; font-weight: 400; letter-spacing: -.035em; }
+    .message-count { color: var(--muted); font-size: 12px; white-space: nowrap; padding-bottom: 5px; }
+    .messages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .message-card { min-height: 191px; padding: 21px; border: 1px solid var(--line); border-radius: 5px 5px 28px 5px; background: var(--card); display: flex; flex-direction: column; }
+    .message-card:nth-child(3n + 2) { background: #f7e9ce; border-color: #f0dfc1; }
+    .message-card:nth-child(3n) { background: #e7eee4; border-color: #d9e3d6; }
+    .message-text { margin: 0; font-family: var(--serif); font-size: 17px; line-height: 1.55; }
+    .message-photo { width: 100%; max-height: 150px; margin-top: 13px; object-fit: cover; border-radius: 4px; }
+    .message-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 18px; color: var(--muted); font-size: 11px; }
+    .message-author { color: var(--ink); font-weight: 750; }
+    .react { border: 0; padding: 5px 8px; border-radius: 99px; background: rgba(255,255,255,.58); }
+    .empty-state { grid-column: 1 / -1; padding: 44px; text-align: center; border: 1px dashed #cfc7b8; color: var(--muted); border-radius: 8px; }
+
+    footer { display: flex; justify-content: space-between; gap: 16px; padding: 22px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    footer strong { color: var(--ink); }
+
+    dialog { width: min(520px, calc(100% - 28px)); max-height: calc(100% - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 20px 80px rgba(27,39,32,.25); }
+    dialog::backdrop { background: rgba(29,42,35,.55); backdrop-filter: blur(3px); }
+    .dialog-inner { padding: 26px; max-height: calc(100vh - 34px); overflow-y: auto; }
+    .dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 20px; }
+    .dialog-head h2 { font-size: 34px; margin: 0; }
+    .close-button { border: 0; background: transparent; font-size: 24px; color: var(--muted); line-height: 1; }
+    .field { display: block; margin: 15px 0; }
+    .field > span { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 12px; color: var(--ink); background: #fffefa; outline: none; }
+    .field input:focus, .field textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47,96,77,.12); }
+    .field textarea { min-height: 125px; resize: vertical; line-height: 1.5; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .emoji-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -6px; }
+    .emoji-button { border: 0; padding: 6px 8px; background: #f3eee4; border-radius: 6px; font-size: 17px; }
+    .upload-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .image-preview { display: none; max-width: 100%; max-height: 160px; margin-top: 10px; border-radius: 6px; }
+    .form-error { display: none; margin: 8px 0; color: #a63e2c; font-size: 12px; }
+    .submit-button { width: 100%; margin-top: 8px; min-height: 47px; border: 0; border-radius: 999px; background: var(--green); color: white; font-weight: 750; }
+    .admin-note { margin: 0 0 14px; padding: 11px; border-radius: 5px; background: #f7e9ce; font-size: 12px; line-height: 1.5; }
+    .admin-tools { display: flex; gap: 10px; }
+    .admin-tools button { flex: 1; }
+    [hidden] { display: none !important; }
+    .submit-button:disabled { opacity: .6; cursor: not-allowed; }
+    .secondary-button { min-height: 43px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: white; color: var(--ink); font-weight: 700; font-size: 12px; }
+    .toast { position: fixed; z-index: 10; left: 50%; bottom: 22px; transform: translate(-50%, 15px); opacity: 0; padding: 12px 18px; border-radius: 99px; color: white; background: var(--ink); font-size: 13px; pointer-events: none; transition: .2s ease; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 720px) {
+      .page { width: min(100% - 28px, 560px); }
+      .topbar { height: 68px; }
+      .hero { grid-template-columns: 1fr; gap: 0; padding: 37px 25px 20px; border-radius: 6px 6px 55px 6px; }
+      .hero-art { min-height: 205px; margin-top: 7px; }
+      .sun { width: 168px; height: 168px; right: calc(50% - 118px); }
+      .book { width: 125px; height: 156px; padding: 17px 14px; }
+      .book strong { font-size: 21px; }
+      .spark.one { right: calc(50% - 116px); }
+      .spark.two { left: calc(50% - 120px); }
+      .art-note { right: calc(50% - 125px); }
+      .event-meta { grid-template-columns: 1fr; margin: 14px 0 48px; }
+      .meta-item { padding: 14px 17px; }
+      .meta-item + .meta-item { border-left: 0; border-top: 1px solid var(--line); }
+      .messages { grid-template-columns: 1fr; gap: 10px; }
+      .message-card { min-height: 150px; }
+      .section-heading { align-items: start; flex-direction: column; gap: 8px; }
+      .message-count { padding: 0; }
+    }
+    @media (max-width: 390px) {
+      .text-button { padding: 8px 5px; }
+      .share-button { padding: 9px 10px; }
+      .hero-links { gap: 8px; }
+      .primary-button, .outline-button { padding: 0 14px; }
+      .form-row { grid-template-columns: 1fr; gap: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page topbar">
+    <div class="brand"><span class="brand-mark">✳</span> good things</div>
+    <div class="top-actions">
+      <button class="text-button" id="adminOpen" type="button">Host tools</button>
+      <button class="share-button" id="shareButton" type="button">↗ Share event</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero" aria-labelledby="eventTitle">
+      <div class="hero-copy">
+        <div class="eyebrow" id="eventEyebrow">A day for the books · Class of 2026</div>
+        <h1 id="eventTitle">Look what <span>you did.</span></h1>
+        <p id="eventDescription">We made it to this moment. Leave a little note to celebrate this special day.</p>
+        <div class="hero-links">
+          <button class="primary-button" id="leaveMessage" type="button" disabled>Leave a note <span aria-hidden="true">↗</span></button>
+          <a class="outline-button" id="whatsAppLink" href="https://wa.me/254700000000" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none">Say hello on WhatsApp</a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="sun"></div>
+        <div class="book"><small>the good stuff</small><strong id="bookTitle">Amara's<br>big day</strong><span id="bookDate">June 20 · 2026</span></div>
+        <span class="spark one">✳</span><span class="spark two">✴</span>
+        <span class="art-note">made it happen!</span>
+      </div>
+    </section>
+
+    <section class="event-meta" aria-label="Event details">
+      <div class="meta-item"><span class="meta-icon" aria-hidden="true">◷</span><div><span class="meta-label">When</span><span class="meta-value" id="eventDate">Saturday, June 20 · 2:00 pm</span></div></div>
+      <div class="meta-item"><span class="meta-icon" aria-hidden="true">⌖</span><div><span class="meta-label">Where</span><span class="meta-value" id="eventLocation">The Garden House, Nairobi</span></div></div>
+      <div class="meta-item"><span class="meta-icon" aria-hidden="true">♡</span><div><span class="meta-label">The occasion</span><span class="meta-value" id="eventType">Graduation celebration</span></div></div>
+    </section>
+    <p class="admin-note" id="siteStatus" role="status" aria-live="polite" hidden></p>
+
+    <section class="guestbook" aria-labelledby="guestbookTitle">
+      <div class="section-heading">
+        <div><div class="eyebrow">A little love, all in one place</div><h2 id="guestbookTitle">Notes for Amara</h2></div>
+        <div class="message-count" id="messageCount" aria-live="polite"></div>
+      </div>
+      <div class="messages" id="messages"></div>
+    </section>
+  </main>
+
+  <footer class="page"><span><strong>good things</strong> · made for the moments that matter</span><span>Keep this link close ♡</span></footer>
+
+  <dialog id="messageDialog">
+    <form class="dialog-inner" id="messageForm">
+      <div class="dialog-head"><div><div class="eyebrow">Leave something lovely</div><h2>A note to keep</h2></div><button class="close-button" type="button" data-close="messageDialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field"><span>Your name</span><input id="guestName" name="name" maxlength="50" placeholder="How should we sign it?" required></label>
+        <label class="field"><span>From (optional)</span><input id="guestRelation" name="relation" maxlength="50" placeholder="e.g. your cousin"></label>
+      </div>
+      <label class="field"><span>Your message</span><textarea id="guestMessage" name="message" maxlength="600" placeholder="A congratulations, a memory, a little speech..." required></textarea></label>
+      <div class="emoji-row" aria-label="Add an emoji">
+        <button class="emoji-button" type="button" aria-label="Insert graduation cap">🎓</button>
+        <button class="emoji-button" type="button" aria-label="Insert yellow heart">💛</button>
+        <button class="emoji-button" type="button" aria-label="Insert clinking glasses">🥂</button>
+        <button class="emoji-button" type="button" aria-label="Insert sparkles">✨</button>
+        <button class="emoji-button" type="button" aria-label="Insert smiling face with tears">🥹</button>
+        <button class="emoji-button" type="button" aria-label="Insert party popper">🎉</button>
+        <button class="emoji-button" type="button" aria-label="Insert red heart">❤️</button>
+        <button class="emoji-button" type="button" aria-label="Insert raised hands">🙌</button>
+        <button class="emoji-button" type="button" aria-label="Insert clapping hands">👏</button>
+        <button class="emoji-button" type="button" aria-label="Insert star">⭐</button>
+        <button class="emoji-button" type="button" aria-label="Insert fire">🔥</button>
+        <button class="emoji-button" type="button" aria-label="Insert bouquet">💐</button>
+        <button class="emoji-button" type="button" aria-label="Insert crown">👑</button>
+        <button class="emoji-button" type="button" aria-label="Insert smiling face with hearts">🥰</button>
+        <button class="emoji-button" type="button" aria-label="Insert hugging face">🤗</button>
+        <button class="emoji-button" type="button" aria-label="Insert prayer hands">🙏</button>
+        <button class="emoji-button" type="button" aria-label="Insert confetti ball">🎊</button>
+        <button class="emoji-button" type="button" aria-label="Insert sun">☀️</button>
+      </div>
+      <small class="upload-hint">You can also type any emoji here, or use your device's emoji keyboard (Windows: Win + .; Mac: Control + Command + Space).</small>
+      <label class="field"><span>Add a photo (optional)</span><input id="guestPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="upload-hint">Notes and photos are visible to anyone visiting this event page.</small><img class="image-preview" id="imagePreview" alt="Selected photo preview"></label>
+      <p class="form-error" id="formError" role="alert"></p>
+      <button class="submit-button" type="submit">Add to the guestbook</button>
+    </form>
+  </dialog>
+
+  <dialog id="adminDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head"><div><div class="eyebrow">For the host</div><h2>Host tools</h2></div><button class="close-button" type="button" data-close="adminDialog" aria-label="Close">×</button></div>
+      <p class="admin-note" id="adminStatus" role="status" aria-live="polite">Sign in with the host account to create or edit the event.</p>
+      <form id="adminLoginForm">
+        <label class="field"><span>Host email</span><input id="adminEmail" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input id="adminPassword" type="password" autocomplete="current-password" required></label>
+        <button class="submit-button" type="submit">Sign in</button>
+      </form>
+      <div id="adminEditor" hidden>
+        <form id="adminForm">
+          <label class="field"><span>Honouree's name</span><input id="adminName" maxlength="60" required></label>
+          <label class="field"><span>Event headline</span><input id="adminHeadline" maxlength="100" required></label>
+          <label class="field"><span>Welcome message</span><textarea id="adminDescription" maxlength="240" required></textarea></label>
+          <label class="field"><span>Occasion</span><input id="adminType" maxlength="80" required></label>
+          <label class="field"><span>Event date and time</span><input id="adminDate" maxlength="80" required></label>
+          <label class="field"><span>Location</span><input id="adminLocation" maxlength="100" required></label>
+          <label class="field"><span>WhatsApp number (with country code)</span><input id="adminPhone" inputmode="tel" maxlength="20"></label>
+          <button class="submit-button" type="submit">Create / save event</button>
+        </form>
+        <button class="secondary-button" id="adminSignOut" type="button" style="width:100%;margin-top:12px">Sign out</button>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = "https://xzwrvhatxxdnjodnlgsb.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_l52cKvcvZTODVrctJ7hl2A_xwvebBlI";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const $ = (id) => document.getElementById(id);
+    let activeEvent = null;
+    let selectedPhoto = null;
+    let photoPreviewUrl = "";
+    let adminSession = null;
+    let authCheckId = 0;
+    let toastTimer;
+
+    function renderMessages(messages) {
+      $("messageCount").textContent = `${messages.length} ${messages.length === 1 ? "note" : "notes"} left with love`;
+      $("messages").replaceChildren();
+      if (!messages.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = activeEvent
+          ? `The guestbook is open. Leave the first note for ${activeEvent.name}.`
+          : "The host is still setting up this event.";
+        $("messages").append(empty);
+        return;
+      }
+      messages.forEach((message) => {
+        const card = document.createElement("article");
+        card.className = "message-card";
+        const text = document.createElement("p");
+        text.className = "message-text";
+        text.textContent = message.message_text;
+        const footer = document.createElement("div");
+        footer.className = "message-footer";
+        const author = document.createElement("span");
+        const authorName = document.createElement("span");
+        authorName.className = "message-author";
+        authorName.textContent = message.author_name;
+        author.append(authorName);
+        if (message.author_relation) {
+          const relation = document.createElement("span");
+          relation.className = "relation";
+          relation.textContent = ` · ${message.author_relation}`;
+          author.append(relation);
+        }
+        const react = document.createElement("button");
+        react.className = "react";
+        react.type = "button";
+        react.textContent = "♡";
+        react.setAttribute("aria-label", `Send love to ${message.author_name}'s note`);
+        react.addEventListener("click", () => {
+          react.textContent = react.textContent === "♡" ? "♥" : "♡";
+          react.style.color = react.textContent === "♥" ? "#d35e48" : "";
+        });
+        footer.append(author, react);
+        card.append(text);
+        if (message.photo_path) {
+          const image = document.createElement("img");
+          image.className = "message-photo";
+          image.src = supabaseClient.storage.from("guestbook-photos").getPublicUrl(message.photo_path).data.publicUrl;
+          image.alt = `Photo shared by ${message.author_name}`;
+          card.append(image);
+        }
+        card.append(footer);
+        $("messages").append(card);
+      });
+    }
+
+    function showToast(message) {
+      const toast = $("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2300);
+    }
+
+    function openDialog(id) { $(id).showModal(); }
+    function closeDialog(id) { $(id).close(); }
+
+    $("leaveMessage").addEventListener("click", () => openDialog("messageDialog"));
+    $("adminOpen").addEventListener("click", () => openDialog("adminDialog"));
+    document.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => closeDialog(button.dataset.close));
+    });
+    document.querySelectorAll("dialog").forEach((dialog) => {
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    });
+
+    document.querySelectorAll(".emoji-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const field = $("guestMessage");
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        field.setRangeText(button.textContent, start, end, "end");
+        field.focus();
+      });
+    });
+
+    $("guestPhoto").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      selectedPhoto = null;
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+      photoPreviewUrl = "";
+      $("imagePreview").style.display = "none";
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        $("formError").textContent = "Please choose an image smaller than 2 MB.";
+        $("formError").style.display = "block";
+        event.target.value = "";
+        return;
+      }
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        $("formError").textContent = "Choose a JPG, PNG, WebP, or GIF image.";
+        $("formError").style.display = "block";
+        event.target.value = "";
+        return;
+      }
+      selectedPhoto = file;
+      $("formError").style.display = "none";
+      photoPreviewUrl = URL.createObjectURL(file);
+      $("imagePreview").src = photoPreviewUrl;
+      $("imagePreview").style.display = "block";
+    });
+
+    $("messageForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!activeEvent) return;
+      const submit = $("messageForm").querySelector('[type="submit"]');
+      submit.disabled = true;
+      $("formError").style.display = "none";
+      let photoPath = null;
+      try {
+        if (selectedPhoto) {
+          const extension = selectedPhoto.type.split("/")[1].replace("jpeg", "jpg");
+          photoPath = `guestbook/${crypto.randomUUID()}.${extension}`;
+          const { error: uploadError } = await supabaseClient.storage
+            .from("guestbook-photos")
+            .upload(photoPath, selectedPhoto, { contentType: selectedPhoto.type, upsert: false });
+          if (uploadError) throw uploadError;
+        }
+        const { error } = await supabaseClient.from("guestbook_messages").insert({
+          author_name: $("guestName").value.trim(),
+          author_relation: $("guestRelation").value.trim(),
+          message_text: $("guestMessage").value.trim(),
+          photo_path: photoPath
+        });
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not save guestbook note:", error);
+        $("formError").textContent = "Your note could not be saved. Please try again.";
+        $("formError").style.display = "block";
+        submit.disabled = false;
+        return;
+      }
+
+      event.target.reset();
+      selectedPhoto = null;
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+      photoPreviewUrl = "";
+      $("imagePreview").style.display = "none";
+      closeDialog("messageDialog");
+      await loadMessages();
+      submit.disabled = false;
+      showToast("Your note is tucked into the guestbook ♡");
+      $("guestbookTitle").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    $("shareButton").addEventListener("click", async () => {
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: document.title, text: activeEvent ? `Leave a note for ${activeEvent.name}` : "Visit the event", url: location.href });
+        } else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(location.href);
+          showToast("Event link copied to clipboard");
+        } else {
+          showToast("Copy this page's address to share the event");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") showToast("Couldn't share automatically. Copy the page address instead.");
+      }
+    });
+
+    function updateEvent(event) {
+      activeEvent = event;
+      $("leaveMessage").disabled = !event;
+      const title = document.createElement("span");
+      title.textContent = event ? event.headline : "Your event is coming soon.";
+      $("eventTitle").replaceChildren(title);
+      $("eventDescription").textContent = event
+        ? event.description
+        : "The host is setting up the event. Please check back soon.";
+      $("eventEyebrow").textContent = event ? event.type : "Event details coming soon";
+      $("guestbookTitle").textContent = event ? `Notes for ${event.name}` : "Event guestbook";
+      $("eventDate").textContent = event ? event.date : "To be announced";
+      $("eventLocation").textContent = event ? event.location : "To be announced";
+      $("eventType").textContent = event ? event.type : "To be announced";
+      $("bookTitle").textContent = event ? `${event.name}'s big day` : "A day to remember";
+      $("bookDate").textContent = event ? event.date : "Coming soon";
+      document.title = event ? `${event.name}'s event — Good Things` : "Good Things — Event guestbook";
+      const phone = event && event.phone ? event.phone.replace(/\D/g, "") : "";
+      $("whatsAppLink").hidden = !phone;
+      if (phone) $("whatsAppLink").href = `https://wa.me/${phone}`;
+    }
+
+    async function loadEvent() {
+      const { data, error } = await supabaseClient.from("event_settings").select("*").eq("id", 1).maybeSingle();
+      if (error) {
+        console.error("Could not load event details:", error);
+        $("siteStatus").textContent = "Event details are temporarily unavailable. Please try again later.";
+        $("siteStatus").hidden = false;
+        return;
+      }
+      $("siteStatus").hidden = true;
+      if (data) {
+        const event = {
+          name: data.honouree_name,
+          headline: data.headline,
+          description: data.welcome_message,
+          type: data.occasion,
+          date: data.event_date,
+          location: data.location,
+          phone: data.whatsapp_number || ""
+        };
+        updateEvent(event);
+        $("adminName").value = event.name;
+        $("adminHeadline").value = event.headline;
+        $("adminDescription").value = event.description;
+        $("adminType").value = event.type;
+        $("adminDate").value = event.date;
+        $("adminLocation").value = event.location;
+        $("adminPhone").value = event.phone;
+      } else {
+        updateEvent(null);
+      }
+    }
+
+    async function loadMessages() {
+      const { data, error } = await supabaseClient
+        .from("guestbook_messages")
+        .select("id, author_name, author_relation, message_text, photo_path, created_at")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) {
+        console.error("Could not load guestbook notes:", error);
+        $("siteStatus").textContent = "Guestbook notes are temporarily unavailable. Please try again later.";
+        $("siteStatus").hidden = false;
+        return;
+      }
+      renderMessages(activeEvent ? data : []);
+    }
+
+    $("adminLoginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("adminLoginForm").querySelector('[type="submit"]');
+      button.disabled = true;
+      $("adminStatus").textContent = "Signing in…";
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: $("adminEmail").value.trim(),
+        password: $("adminPassword").value
+      });
+      button.disabled = false;
+      if (error) {
+        $("adminStatus").textContent = `Sign-in failed: ${error.message}`;
+        return;
+      }
+      await updateAdminUI(data.session);
+    });
+
+    async function updateAdminUI(session) {
+      const checkId = ++authCheckId;
+      adminSession = null;
+      $("adminEditor").hidden = true;
+      $("adminLoginForm").hidden = false;
+      if (!session) {
+        $("adminStatus").textContent = "Sign in with the host account to create or edit the event.";
+        return;
+      }
+      const { data, error } = await supabaseClient
+        .from("event_admins")
+        .select("user_id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      if (checkId !== authCheckId) return;
+      if (error || !data) {
+        $("adminStatus").textContent = error
+          ? `Host access could not be verified: ${error.message}`
+          : "This account is signed in but is not authorized as an event host.";
+        return;
+      }
+      adminSession = session;
+      $("adminStatus").textContent = `Signed in as ${session.user.email}.`;
+      $("adminLoginForm").hidden = true;
+      $("adminEditor").hidden = false;
+      await loadEvent();
+    }
+
+    $("adminForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!adminSession) return;
+      const button = $("adminForm").querySelector('[type="submit"]');
+      button.disabled = true;
+      const eventDetails = {
+        id: 1,
+        honouree_name: $("adminName").value.trim(),
+        headline: $("adminHeadline").value.trim(),
+        welcome_message: $("adminDescription").value.trim(),
+        occasion: $("adminType").value.trim(),
+        event_date: $("adminDate").value.trim(),
+        location: $("adminLocation").value.trim(),
+        whatsapp_number: $("adminPhone").value.trim()
+      };
+      const { data, error } = await supabaseClient
+        .from("event_settings")
+        .upsert(eventDetails, { onConflict: "id" })
+        .select()
+        .single();
+      button.disabled = false;
+      if (error) {
+        $("adminStatus").textContent = `Event could not be saved: ${error.message}`;
+        return;
+      }
+      updateEvent({
+        name: data.honouree_name,
+        headline: data.headline,
+        description: data.welcome_message,
+        type: data.occasion,
+        date: data.event_date,
+        location: data.location,
+        phone: data.whatsapp_number || ""
+      });
+      closeDialog("adminDialog");
+      showToast("Event saved for all visitors");
+    });
+
+    $("adminSignOut").addEventListener("click", async () => {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        $("adminStatus").textContent = `Sign-out failed: ${error.message}`;
+        return;
+      }
+      await updateAdminUI(null);
+    });
+
+    async function initialize() {
+      updateEvent(null);
+      renderMessages([]);
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) {
+        $("adminStatus").textContent = `Authentication could not be initialized: ${error.message}`;
+      } else {
+        await updateAdminUI(data.session);
+      }
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        void updateAdminUI(session);
+      });
+      await loadEvent();
+      await loadMessages();
+    }
+
+    initialize().catch((error) => {
+      console.error("Could not initialize the event site:", error);
+      $("siteStatus").textContent = "The event site could not be initialized. Please try again later.";
+      $("siteStatus").hidden = false;
+    });
+  </script>
+</body>
+</html>
