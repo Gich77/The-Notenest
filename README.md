@@ -4,9 +4,17 @@ This is a static GitHub Pages site backed by Supabase. Event details and guestbo
 
 ## Configure Supabase
 
-1. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql).
-2. Ensure the host has an account in Supabase Authentication. The site exposes sign-in only; it has no public sign-up form. Disable project-wide sign-ups only if this Supabase project is dedicated to this site.
-3. Authorize the host by email, replacing the placeholder with the host's email address:
+1. From the repository root, deploy `supabase/functions/submit-guestbook-note/index.ts` with the Supabase CLI:
+
+   ```sh
+   supabase login
+   supabase functions deploy submit-guestbook-note --project-ref xzwrvhatxxdnjodnlgsb
+   ```
+
+   The accompanying [`config.toml`](./supabase/config.toml) disables JWT verification for this public function; it validates the site origin and input itself. Supabase supplies the service-role key to Edge Functions. Never copy that key into this repository or the browser.
+2. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). This removes direct anonymous note inserts and photo uploads; the Edge Function must be deployed first or visitors will not be able to submit notes.
+3. Ensure the host has an account in Supabase Authentication. The site exposes sign-in only; it has no public sign-up form. Disable project-wide sign-ups only if this Supabase project is dedicated to this site.
+4. Authorize the host by email, replacing the placeholder with the host's email address:
 
    ```sql
    insert into public.event_admins (user_id)
@@ -15,10 +23,9 @@ This is a static GitHub Pages site backed by Supabase. Event details and guestbo
    on conflict (user_id) do nothing;
    ```
 
-4. In Authentication URL settings, add the deployed site URL to the allowed redirect URLs.
 5. The Supabase project URL and publishable key are configured in `index.html`. The publishable key is intended for browser use; never use a service-role key in the page. The row-level security policies in the SQL script are required for safety.
 
-The event page, notes, names, and uploaded photos are public. Anonymous visitors can add notes and upload images up to 2 MB. This setup validates fields and restricts host edits, but does not include CAPTCHA or rate limiting; add those before sharing the link widely if spam is a concern.
+The event page, notes, names, and uploaded photos are public. Note submissions pass through the Edge Function, which enforces field and image checks, a hidden honeypot, a 2.5-second minimum form time, and a best-effort limit of 20 notes per source IP per 10 minutes. Only an HMAC hash of the source IP is stored, and expired rate-limit rows are purged after one day. This lightweight protection can be bypassed by determined bots or IP rotation; CAPTCHA would provide stronger protection.
 
 ## Publish with GitHub Pages
 

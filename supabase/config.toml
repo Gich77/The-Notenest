@@ -1,0 +1,2 @@
+[functions.submit-guestbook-note]
+verify_jwt = false

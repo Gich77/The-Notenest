@@ -116,6 +116,7 @@
     .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 12px; color: var(--ink); background: #fffefa; outline: none; }
     .field input:focus, .field textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47,96,77,.12); }
     .field textarea { min-height: 125px; resize: vertical; line-height: 1.5; }
+    .honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .emoji-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -6px; }
     .emoji-button { border: 0; padding: 6px 8px; background: #f3eee4; border-radius: 6px; font-size: 17px; }
@@ -209,6 +210,7 @@
   <dialog id="messageDialog">
     <form class="dialog-inner" id="messageForm">
       <div class="dialog-head"><div><div class="eyebrow">Leave something lovely</div><h2>A note to keep</h2></div><button class="close-button" type="button" data-close="messageDialog" aria-label="Close">×</button></div>
+      <label class="honeypot" aria-hidden="true">Leave this field empty<input id="companyWebsite" name="company_website" tabindex="-1" autocomplete="off"></label>
       <div class="form-row">
         <label class="field"><span>Your name</span><input id="guestName" name="name" maxlength="50" placeholder="How should we sign it?" required></label>
         <label class="field"><span>From (optional)</span><input id="guestRelation" name="relation" maxlength="50" placeholder="e.g. your cousin"></label>
@@ -276,6 +278,7 @@
     let activeEvent = null;
     let selectedPhoto = null;
     let photoPreviewUrl = "";
+    let messageFormOpenedAt = 0;
     let adminSession = null;
     let authCheckId = 0;
     let toastTimer;
@@ -345,7 +348,10 @@
     function openDialog(id) { $(id).showModal(); }
     function closeDialog(id) { $(id).close(); }
 
-    $("leaveMessage").addEventListener("click", () => openDialog("messageDialog"));
+    $("leaveMessage").addEventListener("click", () => {
+      messageFormOpenedAt = Date.now();
+      openDialog("messageDialog");
+    });
     $("adminOpen").addEventListener("click", () => openDialog("adminDialog"));
     document.querySelectorAll("[data-close]").forEach((button) => {
       button.addEventListener("click", () => closeDialog(button.dataset.close));
@@ -398,26 +404,28 @@
       const submit = $("messageForm").querySelector('[type="submit"]');
       submit.disabled = true;
       $("formError").style.display = "none";
-      let photoPath = null;
       try {
-        if (selectedPhoto) {
-          const extension = selectedPhoto.type.split("/")[1].replace("jpeg", "jpg");
-          photoPath = `guestbook/${crypto.randomUUID()}.${extension}`;
-          const { error: uploadError } = await supabaseClient.storage
-            .from("guestbook-photos")
-            .upload(photoPath, selectedPhoto, { contentType: selectedPhoto.type, upsert: false });
-          if (uploadError) throw uploadError;
-        }
-        const { error } = await supabaseClient.from("guestbook_messages").insert({
-          author_name: $("guestName").value.trim(),
-          author_relation: $("guestRelation").value.trim(),
-          message_text: $("guestMessage").value.trim(),
-          photo_path: photoPath
+        const submission = new FormData();
+        submission.set("author_name", $("guestName").value.trim());
+        submission.set("author_relation", $("guestRelation").value.trim());
+        submission.set("message_text", $("guestMessage").value.trim());
+        submission.set("company_website", $("companyWebsite").value);
+        submission.set("form_opened_at", String(messageFormOpenedAt));
+        if (selectedPhoto) submission.set("photo", selectedPhoto, selectedPhoto.name);
+
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/submit-guestbook-note`, {
+          method: "POST",
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+          },
+          body: submission
         });
-        if (error) throw error;
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Your note could not be saved. Please try again.");
       } catch (error) {
         console.error("Could not save guestbook note:", error);
-        $("formError").textContent = "Your note could not be saved. Please try again.";
+        $("formError").textContent = error instanceof Error ? error.message : "Your note could not be saved. Please try again.";
         $("formError").style.display = "block";
         submit.disabled = false;
         return;
