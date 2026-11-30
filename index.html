@@ -117,6 +117,7 @@
     .field input:focus, .field textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47,96,77,.12); }
     .field textarea { min-height: 125px; resize: vertical; line-height: 1.5; }
     .honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+    .turnstile-widget { min-height: 65px; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .emoji-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: -6px; }
     .emoji-button { border: 0; padding: 6px 8px; background: #f3eee4; border-radius: 6px; font-size: 17px; }
@@ -238,6 +239,7 @@
       </div>
       <small class="upload-hint">You can also type any emoji here, or use your device's emoji keyboard (Windows: Win + .; Mac: Control + Command + Space).</small>
       <label class="field"><span>Add a photo (optional)</span><input id="guestPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="upload-hint">Notes and photos are visible to anyone visiting this event page.</small><img class="image-preview" id="imagePreview" alt="Selected photo preview"></label>
+      <div class="field"><span>Security check</span><div id="turnstileWidget" class="turnstile-widget"></div></div>
       <p class="form-error" id="formError" role="alert"></p>
       <button class="submit-button" type="submit">Add to the guestbook</button>
     </form>
@@ -273,12 +275,15 @@
   <script>
     const SUPABASE_URL = "https://xzwrvhatxxdnjodnlgsb.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_l52cKvcvZTODVrctJ7hl2A_xwvebBlI";
+    const TURNSTILE_SITE_KEY = "0x4AAAAAAGZm-2HTug77M7AC";
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
     const $ = (id) => document.getElementById(id);
     let activeEvent = null;
     let selectedPhoto = null;
     let photoPreviewUrl = "";
     let messageFormOpenedAt = 0;
+    let turnstileLoadPromise = null;
+    let turnstileWidgetId = null;
     let adminSession = null;
     let authCheckId = 0;
     let toastTimer;
@@ -348,9 +353,51 @@
     function openDialog(id) { $(id).showModal(); }
     function closeDialog(id) { $(id).close(); }
 
+    function loadTurnstile() {
+      if (window.turnstile) return Promise.resolve();
+      if (!turnstileLoadPromise) {
+        turnstileLoadPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = () => {
+            turnstileLoadPromise = null;
+            reject(new Error("The security check could not be loaded. Please try again."));
+          };
+          document.head.append(script);
+        });
+      }
+      return turnstileLoadPromise;
+    }
+
+    async function prepareTurnstile() {
+      await loadTurnstile();
+      await new Promise((resolve) => window.turnstile.ready(resolve));
+      if (turnstileWidgetId === null) {
+        turnstileWidgetId = window.turnstile.render($("turnstileWidget"), {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: "guestbook_submit"
+        });
+      } else {
+        window.turnstile.reset(turnstileWidgetId);
+      }
+    }
+
+    function resetTurnstile() {
+      if (window.turnstile && turnstileWidgetId !== null) {
+        window.turnstile.reset(turnstileWidgetId);
+      }
+    }
+
     $("leaveMessage").addEventListener("click", () => {
       messageFormOpenedAt = Date.now();
       openDialog("messageDialog");
+      prepareTurnstile().catch((error) => {
+        console.error("Could not load the security check:", error);
+        $("formError").textContent = error instanceof Error ? error.message : "The security check could not be loaded. Please try again.";
+        $("formError").style.display = "block";
+      });
     });
     $("adminOpen").addEventListener("click", () => openDialog("adminDialog"));
     document.querySelectorAll("[data-close]").forEach((button) => {
@@ -405,12 +452,18 @@
       submit.disabled = true;
       $("formError").style.display = "none";
       try {
+        const turnstileResponse = $("messageForm").querySelector('[name="cf-turnstile-response"]');
+        if (!turnstileResponse || !turnstileResponse.value) {
+          throw new Error("Please complete the security check before submitting.");
+        }
+
         const submission = new FormData();
         submission.set("author_name", $("guestName").value.trim());
         submission.set("author_relation", $("guestRelation").value.trim());
         submission.set("message_text", $("guestMessage").value.trim());
         submission.set("company_website", $("companyWebsite").value);
         submission.set("form_opened_at", String(messageFormOpenedAt));
+        submission.set("cf-turnstile-response", turnstileResponse.value);
         if (selectedPhoto) submission.set("photo", selectedPhoto, selectedPhoto.name);
 
         const response = await fetch(`${SUPABASE_URL}/functions/v1/submit-guestbook-note`, {
@@ -427,11 +480,13 @@
         console.error("Could not save guestbook note:", error);
         $("formError").textContent = error instanceof Error ? error.message : "Your note could not be saved. Please try again.";
         $("formError").style.display = "block";
+        resetTurnstile();
         submit.disabled = false;
         return;
       }
 
       event.target.reset();
+      resetTurnstile();
       selectedPhoto = null;
       if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
       photoPreviewUrl = "";

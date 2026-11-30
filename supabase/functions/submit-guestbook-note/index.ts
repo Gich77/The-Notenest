@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const allowedOrigin = "https://gich77.github.io";
+const allowedHostname = "gich77.github.io";
 const maxPhotoSize = 2 * 1024 * 1024;
 const allowedPhotoTypes = new Map([
   ["image/jpeg", "jpg"],
@@ -11,6 +12,7 @@ const allowedPhotoTypes = new Map([
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
 if (!supabaseUrl || !serviceRoleKey) {
   throw new Error("Supabase function environment is not configured.");
 }
@@ -111,6 +113,10 @@ Deno.serve(async (request) => {
     || messageText.length < 1 || messageText.length > 600) {
     return jsonResponse({ error: "Please check the name and message lengths, then try again." }, 400);
   }
+  const turnstileToken = readText(form, "cf-turnstile-response").trim();
+  if (!turnstileToken) {
+    return jsonResponse({ error: "Please complete the security check and try again." }, 400);
+  }
 
   const photoValue = form.get("photo");
   if (photoValue !== null && !(photoValue instanceof File)) {
@@ -119,6 +125,41 @@ Deno.serve(async (request) => {
   const photo = photoValue instanceof File && photoValue.size > 0 ? photoValue : null;
   if (photo && (!allowedPhotoTypes.has(photo.type) || photo.size > maxPhotoSize)) {
     return jsonResponse({ error: "Choose a JPG, PNG, WebP, or GIF image smaller than 2 MB." }, 400);
+  }
+
+  if (!turnstileSecret) {
+    console.error("TURNSTILE_SECRET_KEY is not configured.");
+    return jsonResponse({ error: "The security check is temporarily unavailable. Please try again later." }, 503);
+  }
+
+  const verificationForm = new FormData();
+  verificationForm.set("secret", turnstileSecret);
+  verificationForm.set("response", turnstileToken);
+
+  let verification: { success?: unknown; hostname?: unknown; action?: unknown };
+  try {
+    const verificationResponse = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      { method: "POST", body: verificationForm }
+    );
+    if (!verificationResponse.ok) {
+      throw new Error("Turnstile returned HTTP " + verificationResponse.status + ".");
+    }
+
+    const result: unknown = await verificationResponse.json();
+    if (typeof result !== "object" || result === null) {
+      throw new Error("Turnstile returned an invalid response.");
+    }
+    verification = result as { success?: unknown; hostname?: unknown; action?: unknown };
+  } catch (error) {
+    console.error("Turnstile verification request failed:", error);
+    return jsonResponse({ error: "The security check is temporarily unavailable. Please try again later." }, 503);
+  }
+
+  if (verification.success !== true
+    || verification.hostname !== allowedHostname
+    || verification.action !== "guestbook_submit") {
+    return jsonResponse({ error: "Please complete the security check and try again." }, 400);
   }
 
   const ip = request.headers.get("cf-connecting-ip")
