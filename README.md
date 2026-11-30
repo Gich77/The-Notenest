@@ -29,6 +29,8 @@ This is a static GitHub Pages site backed by Supabase. Event details and guestbo
 
 The event page, notes, names, and uploaded photos are public. Note submissions pass through the Edge Function, which verifies Cloudflare Turnstile tokens and enforces field and image checks, a hidden honeypot, a 2.5-second minimum form time, and a best-effort limit of 20 notes per source IP per 10 minutes. Only an HMAC hash of the source IP is stored, and expired rate-limit rows are purged after one day. Turnstile adds bot protection, but no CAPTCHA can prevent all abuse.
 
+Visitors can choose to send a note publicly or privately. Public notes (and any attached photo) are added to the guestbook. Private notes pass through the same submission checks, then open a prefilled WhatsApp chat to the host's configured number; the visitor must review the message and tap **Send** in WhatsApp. Private message text and photos are not saved to Supabase or the guestbook. Photos can be attached directly in WhatsApp. Configure the host number with its country code in the event editor.
+
 ## Publish with GitHub Pages
 
 The workflow in `.github/workflows/pages.yml` publishes the repository when changes are pushed to `main`.

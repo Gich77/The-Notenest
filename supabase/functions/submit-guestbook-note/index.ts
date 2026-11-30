@@ -103,10 +103,14 @@ Deno.serve(async (request) => {
   const authorName = readText(form, "author_name").trim();
   const authorRelation = readText(form, "author_relation").trim();
   const messageText = readText(form, "message_text").trim();
+  const visibility = readText(form, "visibility");
   const formOpenedAt = Number(readText(form, "form_opened_at"));
 
   if (!Number.isSafeInteger(formOpenedAt) || formOpenedAt <= 0 || Date.now() - formOpenedAt < 2500) {
     return jsonResponse({ error: "Please wait a moment before submitting." }, 429);
+  }
+  if (visibility !== "public" && visibility !== "private") {
+    return jsonResponse({ error: "Choose whether your note should be public or private." }, 400);
   }
   if (authorName.length < 1 || authorName.length > 50
     || authorRelation.length > 50
@@ -125,6 +129,9 @@ Deno.serve(async (request) => {
   const photo = photoValue instanceof File && photoValue.size > 0 ? photoValue : null;
   if (photo && (!allowedPhotoTypes.has(photo.type) || photo.size > maxPhotoSize)) {
     return jsonResponse({ error: "Choose a JPG, PNG, WebP, or GIF image smaller than 2 MB." }, 400);
+  }
+  if (visibility === "private" && photo) {
+    return jsonResponse({ error: "Attach photos directly in WhatsApp for a private note." }, 400);
   }
 
   if (!turnstileSecret) {
@@ -170,7 +177,7 @@ Deno.serve(async (request) => {
   try {
     const { data: event, error: eventError } = await supabase
       .from("event_settings")
-      .select("id")
+      .select("id, honouree_name, whatsapp_number")
       .eq("id", 1)
       .maybeSingle();
     if (eventError) throw eventError;
@@ -182,6 +189,26 @@ Deno.serve(async (request) => {
     );
     if (rateLimitError) throw rateLimitError;
     if (!allowed) return jsonResponse({ error: "Too many notes from this network. Please try again in a few minutes." }, 429);
+
+    if (visibility === "private") {
+      const configuredPhone = typeof event.whatsapp_number === "string" ? event.whatsapp_number.trim() : "";
+      if (!/^[+\d\s().-]+$/.test(configuredPhone)) {
+        return jsonResponse({ error: "The host has not configured a valid WhatsApp number yet." }, 409);
+      }
+      const phoneDigits = configuredPhone.replace(/\D/g, "");
+      if (!/^\d{8,15}$/.test(phoneDigits)) {
+        return jsonResponse({ error: "The host has not configured a valid WhatsApp number yet." }, 409);
+      }
+
+      const honoureeName = typeof event.honouree_name === "string" && event.honouree_name.trim()
+        ? event.honouree_name.trim()
+        : "the event host";
+      const sender = authorRelation ? `${authorName} (${authorRelation})` : authorName;
+      const message = `Private message for ${honoureeName}\nFrom: ${sender}\n\n${messageText}`;
+      const whatsappUrl = new URL(`https://wa.me/${phoneDigits}`);
+      whatsappUrl.searchParams.set("text", message);
+      return jsonResponse({ ok: true, whatsapp_url: whatsappUrl.toString() }, 200);
+    }
 
     let photoPath: string | null = null;
     if (photo) {

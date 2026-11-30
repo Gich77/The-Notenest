@@ -112,7 +112,13 @@
     .dialog-head h2 { font-size: 34px; margin: 0; }
     .close-button { border: 0; background: transparent; font-size: 24px; color: var(--muted); line-height: 1; }
     .field { display: block; margin: 15px 0; }
+    .field[hidden] { display: none; }
     .field > span { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    .privacy-field { border: 0; padding: 0; }
+    .privacy-field legend { margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    .privacy-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .privacy-options label { display: flex; align-items: center; gap: 7px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: #fffefa; font-size: 12px; }
+    .privacy-options input { width: auto; margin: 0; padding: 0; accent-color: var(--green); }
     .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 12px; color: var(--ink); background: #fffefa; outline: none; }
     .field input:focus, .field textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47,96,77,.12); }
     .field textarea { min-height: 125px; resize: vertical; line-height: 1.5; }
@@ -217,6 +223,14 @@
         <label class="field"><span>From (optional)</span><input id="guestRelation" name="relation" maxlength="50" placeholder="e.g. your cousin"></label>
       </div>
       <label class="field"><span>Your message</span><textarea id="guestMessage" name="message" maxlength="600" placeholder="A congratulations, a memory, a little speech..." required></textarea></label>
+      <fieldset class="field privacy-field">
+        <legend>How should this note be shared?</legend>
+        <div class="privacy-options">
+          <label><input type="radio" name="visibility" value="public" checked> Public on the guestbook</label>
+          <label><input type="radio" name="visibility" value="private"> Private via WhatsApp</label>
+        </div>
+        <small class="upload-hint" id="privacyHint">Public notes appear on this event page.</small>
+      </fieldset>
       <div class="emoji-row" aria-label="Add an emoji">
         <button class="emoji-button" type="button" aria-label="Insert graduation cap">🎓</button>
         <button class="emoji-button" type="button" aria-label="Insert yellow heart">💛</button>
@@ -238,10 +252,10 @@
         <button class="emoji-button" type="button" aria-label="Insert sun">☀️</button>
       </div>
       <small class="upload-hint">You can also type any emoji here, or use your device's emoji keyboard (Windows: Win + .; Mac: Control + Command + Space).</small>
-      <label class="field"><span>Add a photo (optional)</span><input id="guestPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="upload-hint">Notes and photos are visible to anyone visiting this event page.</small><img class="image-preview" id="imagePreview" alt="Selected photo preview"></label>
+      <label class="field" id="guestPhotoField"><span>Add a photo (optional)</span><input id="guestPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="upload-hint">Notes and photos are visible to anyone visiting this event page.</small><img class="image-preview" id="imagePreview" alt="Selected photo preview"></label>
       <div class="field"><span>Security check</span><div id="turnstileWidget" class="turnstile-widget"></div></div>
       <p class="form-error" id="formError" role="alert"></p>
-      <button class="submit-button" type="submit">Add to the guestbook</button>
+      <button class="submit-button" id="submitMessageButton" type="submit">Add to the guestbook</button>
     </form>
   </dialog>
 
@@ -392,6 +406,31 @@
       }
     }
 
+    function clearSelectedPhoto() {
+      selectedPhoto = null;
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+      photoPreviewUrl = "";
+      $("guestPhoto").value = "";
+      $("imagePreview").removeAttribute("src");
+      $("imagePreview").style.display = "none";
+    }
+
+    function updateMessageVisibility() {
+      const visibility = document.querySelector('input[name="visibility"]:checked').value;
+      const isPrivate = visibility === "private";
+      $("guestPhotoField").hidden = isPrivate;
+      $("privacyHint").textContent = isPrivate
+        ? "This note will not appear on the public page. WhatsApp will open with your message ready; tap Send there. You can attach photos in WhatsApp."
+        : "Public notes appear on this event page.";
+      $("submitMessageButton").textContent = isPrivate ? "Continue to WhatsApp" : "Add to the guestbook";
+      if (isPrivate) clearSelectedPhoto();
+    }
+
+    document.querySelectorAll('input[name="visibility"]').forEach((input) => {
+      input.addEventListener("change", updateMessageVisibility);
+    });
+    updateMessageVisibility();
+
     $("leaveMessage").addEventListener("click", () => {
       messageFormOpenedAt = Date.now();
       openDialog("messageDialog");
@@ -459,14 +498,18 @@
           throw new Error("Please complete the security check before submitting.");
         }
 
+        const visibility = document.querySelector('input[name="visibility"]:checked').value;
         const submission = new FormData();
         submission.set("author_name", $("guestName").value.trim());
         submission.set("author_relation", $("guestRelation").value.trim());
         submission.set("message_text", $("guestMessage").value.trim());
+        submission.set("visibility", visibility);
         submission.set("company_website", $("companyWebsite").value);
         submission.set("form_opened_at", String(messageFormOpenedAt));
         submission.set("cf-turnstile-response", turnstileResponse.value);
-        if (selectedPhoto) submission.set("photo", selectedPhoto, selectedPhoto.name);
+        if (visibility === "public" && selectedPhoto) {
+          submission.set("photo", selectedPhoto, selectedPhoto.name);
+        }
 
         const response = await fetch(`${SUPABASE_URL}/functions/v1/submit-guestbook-note`, {
           method: "POST",
@@ -478,6 +521,17 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || "Your note could not be saved. Please try again.");
+        if (visibility === "private") {
+          if (typeof result.whatsapp_url !== "string") {
+            throw new Error("The private WhatsApp link could not be created. Please try again.");
+          }
+          const whatsappUrl = new URL(result.whatsapp_url);
+          if (whatsappUrl.origin !== "https://wa.me") {
+            throw new Error("The private WhatsApp link could not be opened safely.");
+          }
+          window.location.assign(whatsappUrl.href);
+          return;
+        }
       } catch (error) {
         console.error("Could not save guestbook note:", error);
         $("formError").textContent = error instanceof Error ? error.message : "Your note could not be saved. Please try again.";
@@ -489,10 +543,8 @@
 
       event.target.reset();
       resetTurnstile();
-      selectedPhoto = null;
-      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-      photoPreviewUrl = "";
-      $("imagePreview").style.display = "none";
+      clearSelectedPhoto();
+      updateMessageVisibility();
       closeDialog("messageDialog");
       await loadMessages();
       submit.disabled = false;
