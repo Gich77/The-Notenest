@@ -373,7 +373,9 @@
 
     async function prepareTurnstile() {
       await loadTurnstile();
-      await new Promise((resolve) => window.turnstile.ready(resolve));
+      if (!window.turnstile) {
+        throw new Error("The security check could not be initialized. Please try again.");
+      }
       if (turnstileWidgetId === null) {
         turnstileWidgetId = window.turnstile.render($("turnstileWidget"), {
           sitekey: TURNSTILE_SITE_KEY,
