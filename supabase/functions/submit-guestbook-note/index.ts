@@ -1,6 +1,13 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  getRequestIp,
+  hashIp,
+  isUuid,
+  jsonResponse,
+  originResponse,
+  requireEventAccess,
+  supabase
+} from "../_shared/event-access.ts";
 
-const allowedOrigin = "https://gich77.github.io";
 const allowedHostname = "gich77.github.io";
 const maxPhotoSize = 2 * 1024 * 1024;
 const allowedPhotoTypes = new Map([
@@ -10,34 +17,7 @@ const allowedPhotoTypes = new Map([
   ["image/gif", "gif"]
 ]);
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL");
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
-if (!supabaseUrl || !serviceRoleKey) {
-  throw new Error("Supabase function environment is not configured.");
-}
-
-const supabase = createClient(supabaseUrl, serviceRoleKey, {
-  auth: { autoRefreshToken: false, persistSession: false }
-});
-
-function responseHeaders(origin: string) {
-  return new Headers({
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Origin": origin,
-    "Cache-Control": "no-store",
-    "Content-Type": "application/json",
-    "Vary": "Origin"
-  });
-}
-
-function jsonResponse(body: Record<string, unknown>, status: number) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: responseHeaders(allowedOrigin)
-  });
-}
 
 function readText(form: FormData, key: string): string {
   const value = form.get(key);
@@ -63,25 +43,9 @@ function isValidImage(type: string, bytes: Uint8Array): boolean {
   return false;
 }
 
-async function hashIp(ip: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(serviceRoleKey),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 Deno.serve(async (request) => {
-  const origin = request.headers.get("origin");
-  if (origin !== allowedOrigin) return new Response("Forbidden", { status: 403 });
-
-  if (request.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: responseHeaders(origin) });
-  }
+  const originResult = originResponse(request);
+  if (originResult) return originResult;
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
 
   const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -104,8 +68,13 @@ Deno.serve(async (request) => {
   const authorRelation = readText(form, "author_relation").trim();
   const messageText = readText(form, "message_text").trim();
   const visibility = readText(form, "visibility");
+  const eventId = readText(form, "event_id");
+  const accessToken = readText(form, "access_token");
   const formOpenedAt = Number(readText(form, "form_opened_at"));
 
+  if (!isUuid(eventId) || !accessToken) {
+    return jsonResponse({ error: "Enter the event guest code before sending a note." }, 401);
+  }
   if (!Number.isSafeInteger(formOpenedAt) || formOpenedAt <= 0 || Date.now() - formOpenedAt < 2500) {
     return jsonResponse({ error: "Please wait a moment before submitting." }, 429);
   }
@@ -169,23 +138,24 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Please complete the security check and try again." }, 400);
   }
 
-  const ip = request.headers.get("cf-connecting-ip")
-    || request.headers.get("x-real-ip")
-    || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || "unknown";
-
   try {
+    const claims = await requireEventAccess(eventId, accessToken);
+    if (!claims) {
+      return jsonResponse({ error: "Your event access has expired. Enter your guest code again." }, 401);
+    }
+
     const { data: event, error: eventError } = await supabase
-      .from("event_settings")
+      .from("guestbook_events")
       .select("id, honouree_name, whatsapp_number")
-      .eq("id", 1)
+      .eq("id", eventId)
+      .eq("is_published", true)
       .maybeSingle();
     if (eventError) throw eventError;
     if (!event) return jsonResponse({ error: "The event is not open for notes yet." }, 409);
 
     const { data: allowed, error: rateLimitError } = await supabase.rpc(
       "consume_guestbook_rate_limit",
-      { p_ip_hash: await hashIp(ip) }
+      { p_ip_hash: await hashIp(getRequestIp(request)) }
     );
     if (rateLimitError) throw rateLimitError;
     if (!allowed) return jsonResponse({ error: "Too many notes from this network. Please try again in a few minutes." }, 429);
@@ -218,7 +188,7 @@ Deno.serve(async (request) => {
         return jsonResponse({ error: "The selected file is not a valid image." }, 400);
       }
 
-      photoPath = "guestbook/" + crypto.randomUUID() + "." + extension;
+      photoPath = `guestbook/${eventId}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from("guestbook-photos")
         .upload(photoPath, bytes, { contentType: photo.type, upsert: false });
@@ -226,6 +196,7 @@ Deno.serve(async (request) => {
     }
 
     const { error: insertError } = await supabase.from("guestbook_messages").insert({
+      event_id: eventId,
       author_name: authorName,
       author_relation: authorRelation,
       message_text: messageText,

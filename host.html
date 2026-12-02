@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbf5f7">
+  <title>Host tools — Good Things</title>
+  <style>
+    :root {
+      --paper: #fbf5f7;
+      --card: #fffdfd;
+      --ink: #392532;
+      --muted: #786572;
+      --plum: #633b57;
+      --plum-dark: #472b40;
+      --rose: #98566d;
+      --line: #ead9df;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--sans); }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+    .page { width: min(940px, calc(100% - 32px)); margin: 0 auto; }
+    .topbar { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); }
+    .brand-mark { display: block; width: 38px; height: 38px; flex: none; }
+    .brand-copy { display: grid; gap: 1px; }
+    .brand-copy strong { font-family: var(--serif); font-size: 21px; font-weight: 400; letter-spacing: -.035em; }
+    .brand-copy small { color: var(--muted); font-size: 8px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    a { color: var(--plum); }
+    .text-link { padding: 9px 10px; font-size: 13px; font-weight: 700; text-decoration: none; }
+    main { padding: 25px 0 64px; }
+    .eyebrow { color: var(--rose); font-size: 11px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+    h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.035em; }
+    h1 { margin: 9px 0; font-size: clamp(38px, 6vw, 56px); }
+    h2 { margin: 0; font-size: 29px; }
+    .intro { max-width: 650px; margin: 0 0 25px; color: var(--muted); line-height: 1.65; }
+    .panel { margin-top: 16px; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+    .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .field { display: block; margin: 14px 0; }
+    .field > span { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 750; }
+    .field input, .field textarea, .field select { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 6px; outline: none; color: var(--ink); background: var(--card); }
+    .field textarea { min-height: 108px; resize: vertical; line-height: 1.5; }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(152,86,109,.12); }
+    .hint { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .check-row { display: flex; align-items: center; gap: 9px; margin: 16px 0; font-size: 13px; font-weight: 700; }
+    .check-row input { width: 17px; height: 17px; margin: 0; accent-color: var(--plum); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
+    .button { min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: white; font-size: 12px; font-weight: 750; }
+    .button.primary { border-color: var(--plum); color: white; background: var(--plum); }
+    .button:hover:not(:disabled) { filter: brightness(.96); }
+    .button:disabled { cursor: not-allowed; opacity: .58; }
+    .status { min-height: 20px; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .status.error { color: #a63e2c; }
+    .status.success { color: #326b4d; }
+    .code-list { display: grid; gap: 8px; margin-top: 14px; }
+    .code-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+    .code-item small { color: var(--muted); }
+    .code-item.revoked { opacity: .6; }
+    .code-item button { padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: white; font-size: 11px; }
+    .code-output { min-height: 110px !important; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .notice { margin: 0; padding: 12px; border-radius: 6px; color: var(--ink); background: #faedf0; font-size: 12px; line-height: 1.55; }
+    footer { padding: 20px 0 27px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 600px) {
+      .page { width: min(100% - 24px, 520px); }
+      .topbar { min-height: 65px; }
+      .top-actions { gap: 2px; }
+      .text-link { padding: 8px 6px; }
+      main { padding-top: 18px; }
+      .panel { padding: 18px 15px; }
+      .panel-heading { align-items: flex-start; }
+      .form-row { grid-template-columns: 1fr; gap: 0; }
+      .actions .button { flex: 1 1 130px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page topbar">
+    <div class="brand" aria-label="The NoteNest host tools">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="19" fill="#633b57"/>
+        <circle cx="20" cy="20" r="16.5" fill="none" stroke="#c6a37a" stroke-width="1"/>
+        <path d="M20 17c-2.5-2.5-5.8-3.5-9.2-2.8v12c3.4-.7 6.7.3 9.2 2.8m0-12c2.5-2.5 5.8-3.5 9.2-2.8v12c-3.4-.7-6.7.3-9.2 2.8m0-12v12" fill="none" stroke="#fffdfd" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/>
+        <path d="m29 7 1.1 2.5 2.5 1.1-2.5 1.1L29 14.2l-1.1-2.5-2.5-1.1 2.5-1.1L29 7Z" fill="#e2c39f"/>
+      </svg>
+      <span class="brand-copy"><strong>The NoteNest</strong><small>Little notes, lasting joy</small></span>
+    </div>
+    <nav class="top-actions" aria-label="Host navigation">
+      <a class="text-link" href="index.html">View guest page</a>
+      <button class="text-link" id="signOutButton" type="button" hidden>Sign out</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section>
+      <div class="eyebrow">Host tools</div>
+      <h1>Make it your event.</h1>
+      <p class="intro">Create an event from scratch, update its details, choose whether it is published, and manage its guest access codes. Only authorized host accounts can use this page.</p>
+    </section>
+
+    <section class="panel" id="loginPanel" aria-labelledby="loginTitle">
+      <div class="panel-heading"><h2 id="loginTitle">Host sign in</h2></div>
+      <form id="loginForm">
+        <label class="field"><span>Email</span><input id="email" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button class="button primary" type="submit">Sign in</button></div>
+      </form>
+      <p class="status" id="loginStatus" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="hostWorkspace" hidden>
+      <section class="panel" aria-labelledby="eventSelectTitle">
+        <div class="panel-heading">
+          <div><div class="eyebrow">Your events</div><h2 id="eventSelectTitle">Choose an event</h2></div>
+          <button class="button" id="newEventButton" type="button">Create new event</button>
+        </div>
+        <label class="field">
+          <span>Event to edit</span>
+          <select id="eventSelect"><option value="">Create a new event…</option></select>
+        </label>
+        <p class="status" id="eventStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="detailsTitle">
+        <div class="panel-heading"><div><div class="eyebrow">Event setup</div><h2 id="detailsTitle">Create a new event</h2></div></div>
+        <form id="eventForm">
+          <div class="form-row">
+            <label class="field"><span>Honouree or event name</span><input id="honoureeName" maxlength="60" required></label>
+            <label class="field"><span>Short headline</span><input id="headline" maxlength="100" placeholder="Look what you did." required></label>
+          </div>
+          <label class="field"><span>Welcome message</span><textarea id="welcomeMessage" maxlength="240" required></textarea></label>
+          <div class="form-row">
+            <label class="field"><span>Occasion</span><input id="occasion" maxlength="80" placeholder="Graduation celebration" required></label>
+            <label class="field"><span>Date and time</span><input id="eventDate" maxlength="80" placeholder="Saturday, June 20 · 2:00 pm" required></label>
+          </div>
+          <div class="form-row">
+            <label class="field"><span>Location</span><input id="location" maxlength="100" required></label>
+            <label class="field">
+              <span>WhatsApp recipient for private congratulations</span>
+              <input id="whatsappNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="+254700000000" pattern="\+?[1-9][0-9]{7,14}" required>
+              <small class="hint">Use the recipient’s international number (for example, +254700000000). Private notes are not saved on the public guestbook; WhatsApp opens with the message ready, and the sender taps Send.</small>
+            </label>
+          </div>
+          <label class="check-row"><input id="isPublished" type="checkbox" checked> Publish this event on the guest event selector</label>
+          <div class="actions">
+            <button class="button primary" id="saveEventButton" type="submit">Create event</button>
+            <button class="button" id="cancelEditButton" type="button" hidden>Cancel editing</button>
+          </div>
+          <p class="status" id="saveStatus" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="panel" id="codesPanel" aria-labelledby="codesTitle" hidden>
+        <div class="panel-heading"><div><div class="eyebrow">Guest access</div><h2 id="codesTitle">Access codes</h2></div></div>
+        <p class="notice">Generate unique codes for guests to enter this event. Codes are shown only once when generated, so copy or download them and share them privately. Revoke a code to prevent it being used again.</p>
+        <form id="codeForm">
+          <div class="form-row">
+            <label class="field"><span>Number of codes (1–250)</span><input id="codeCount" type="number" min="1" max="250" value="25" required></label>
+            <div class="field"><span>Generate a batch</span><button class="button primary" id="generateCodesButton" type="submit">Generate guest codes</button></div>
+          </div>
+        </form>
+        <label class="field"><span>Newly generated codes</span><textarea class="code-output" id="codeOutput" readonly placeholder="Generated codes will appear here once."></textarea></label>
+        <div class="actions">
+          <button class="button" id="copyCodesButton" type="button" disabled>Copy codes</button>
+          <button class="button" id="downloadCodesButton" type="button" disabled>Download CSV</button>
+          <button class="button" id="refreshCodesButton" type="button">Refresh code list</button>
+        </div>
+        <p class="status" id="codeStatus" role="status" aria-live="polite"></p>
+        <div class="code-list" id="codeList" aria-label="Existing guest codes"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="page">Keep event details and guest codes private. The public page shows only published event names and dates before a guest enters a valid code.</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const SUPABASE_URL = "https://xzwrvhatxxdnjodnlgsb.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_l52cKvcvZTODVrctJ7hl2A_xwvebBlI";
+    const $ = (id) => document.getElementById(id);
+    if (!window.supabase) {
+      $("loginStatus").textContent = "The host sign-in service could not be loaded. Check your connection and reload this page.";
+      throw new Error("Supabase client library did not load.");
+    }
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    let hostSession = null;
+    let events = [];
+    let selectedEventId = "";
+    let generatedCodes = [];
+    let authCheckId = 0;
+
+    function setStatus(id, message, kind = "") {
+      const element = $(id);
+      element.textContent = message;
+      element.className = `status${kind ? ` ${kind}` : ""}`;
+    }
+
+    function setWorkspaceVisible(visible) {
+      $("loginPanel").hidden = visible;
+      $("hostWorkspace").hidden = !visible;
+    }
+
+    function clearEventForm() {
+      $("eventForm").reset();
+      $("isPublished").checked = true;
+      $("eventSelect").value = "";
+      selectedEventId = "";
+      $("detailsTitle").textContent = "Create a new event";
+      $("saveEventButton").textContent = "Create event";
+      $("cancelEditButton").hidden = true;
+      $("codesPanel").hidden = true;
+      setStatus("saveStatus", "");
+      setStatus("codeStatus", "");
+      generatedCodes = [];
+      $("codeOutput").value = "";
+      $("codeList").replaceChildren();
+    }
+
+    function populateEventForm(event) {
+      selectedEventId = event.id;
+      $("eventSelect").value = event.id;
+      $("honoureeName").value = event.honouree_name;
+      $("headline").value = event.headline;
+      $("welcomeMessage").value = event.welcome_message;
+      $("occasion").value = event.occasion;
+      $("eventDate").value = event.event_date;
+      $("location").value = event.location;
+      $("whatsappNumber").value = event.whatsapp_number || "";
+      $("isPublished").checked = event.is_published;
+      $("detailsTitle").textContent = `Edit ${event.honouree_name}`;
+      $("saveEventButton").textContent = "Update event";
+      $("cancelEditButton").hidden = false;
+      $("codesPanel").hidden = false;
+      generatedCodes = [];
+      $("codeOutput").value = "";
+      $("copyCodesButton").disabled = true;
+      $("downloadCodesButton").disabled = true;
+      setStatus("saveStatus", "");
+      loadGuestCodes().catch((error) => {
+        console.error("Could not load guest-code list:", error);
+        setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be loaded.", "error");
+      });
+    }
+
+    async function loadEvents(preferredId = "") {
+      const { data, error } = await supabaseClient
+        .from("guestbook_events")
+        .select("id, honouree_name, headline, welcome_message, occasion, event_date, location, whatsapp_number, is_published")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      events = data || [];
+      const select = $("eventSelect");
+      select.replaceChildren(new Option("Create a new event…", ""));
+      events.forEach((event) => {
+        select.add(new Option(`${event.honouree_name} · ${event.event_date}${event.is_published ? "" : " (unpublished)"}`, event.id));
+      });
+      const selected = events.find((event) => event.id === preferredId);
+      if (selected) {
+        populateEventForm(selected);
+      } else {
+        clearEventForm();
+      }
+      setStatus("eventStatus", events.length
+        ? `${events.length} ${events.length === 1 ? "event" : "events"} available to manage.`
+        : "No events yet. Add the event details below and create the first one.", "success");
+    }
+
+    async function loadGuestCodes() {
+      if (!hostSession || !selectedEventId) return;
+      const result = await callManageCodes({ action: "list", event_id: selectedEventId });
+      const list = $("codeList");
+      list.replaceChildren();
+      (result.codes || []).forEach((code) => {
+        const row = document.createElement("div");
+        row.className = `code-item${code.revoked_at ? " revoked" : ""}`;
+        const label = document.createElement("span");
+        const created = new Date(code.created_at);
+        label.append(document.createTextNode(code.label));
+        const date = document.createElement("small");
+        date.textContent = ` · ${Number.isNaN(created.getTime()) ? "date unavailable" : created.toLocaleDateString()}`;
+        label.append(date);
+        if (code.revoked_at) {
+          const revoked = document.createElement("small");
+          revoked.textContent = " · Revoked";
+          label.append(revoked);
+        }
+        row.append(label);
+        if (!code.revoked_at) {
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.textContent = "Revoke";
+          revoke.setAttribute("aria-label", `Revoke ${code.label}`);
+          revoke.addEventListener("click", () => revokeGuestCode(code.id, code.label, revoke));
+          row.append(revoke);
+        }
+        list.append(row);
+      });
+      setStatus("codeStatus", `${(result.codes || []).length} codes listed. Existing plain codes cannot be viewed again.`);
+    }
+
+    async function callManageCodes(body) {
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/manage-guest-codes`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${hostSession.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Guest codes could not be managed. Please try again.");
+      return result;
+    }
+
+    async function revokeGuestCode(codeId, label, button) {
+      if (!window.confirm(`Revoke ${label}? Guests using this code will lose access.`)) return;
+      button.disabled = true;
+      try {
+        await callManageCodes({ action: "revoke", event_id: selectedEventId, code_id: codeId });
+        await loadGuestCodes();
+      } catch (error) {
+        console.error("Could not revoke guest code:", error);
+        setStatus("codeStatus", error instanceof Error ? error.message : "This guest code could not be revoked.", "error");
+        button.disabled = false;
+      }
+    }
+
+    async function updateHostUI(session) {
+      const checkId = ++authCheckId;
+      hostSession = null;
+      setWorkspaceVisible(false);
+      $("signOutButton").hidden = !session;
+      if (!session) {
+        setStatus("loginStatus", "Sign in with the authorized host account to manage events.");
+        return;
+      }
+      const { data, error } = await supabaseClient
+        .from("event_admins")
+        .select("user_id")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      if (checkId !== authCheckId) return;
+      if (error || !data) {
+        setStatus("loginStatus", error
+          ? `Host access could not be verified: ${error.message}`
+          : "This account is signed in but is not authorized as an event host.", "error");
+        return;
+      }
+      hostSession = session;
+      setWorkspaceVisible(true);
+      setStatus("loginStatus", "");
+      try {
+        await loadEvents();
+      } catch (loadError) {
+        console.error("Could not load host events:", loadError);
+        setStatus("eventStatus", loadError instanceof Error ? `Events could not be loaded: ${loadError.message}` : "Events could not be loaded.", "error");
+      }
+    }
+
+    $("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("loginForm").querySelector('[type="submit"]');
+      button.disabled = true;
+      setStatus("loginStatus", "Signing in…");
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: $("email").value.trim(),
+          password: $("password").value
+        });
+        if (error) throw error;
+        $("password").value = "";
+        await updateHostUI(data.session);
+      } catch (error) {
+        setStatus("loginStatus", error instanceof Error ? `Sign-in failed: ${error.message}` : "Sign-in failed. Please try again.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("signOutButton").addEventListener("click", async () => {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        setStatus("eventStatus", `Sign-out failed: ${error.message}`, "error");
+        return;
+      }
+      await updateHostUI(null);
+    });
+
+    $("eventSelect").addEventListener("change", () => {
+      const event = events.find((item) => item.id === $("eventSelect").value);
+      if (event) populateEventForm(event);
+      else clearEventForm();
+    });
+    $("newEventButton").addEventListener("click", clearEventForm);
+    $("cancelEditButton").addEventListener("click", clearEventForm);
+
+    $("eventForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("saveEventButton");
+      button.disabled = true;
+      setStatus("saveStatus", selectedEventId ? "Updating event…" : "Creating event…");
+      const fields = {
+        honouree_name: $("honoureeName").value.trim(),
+        headline: $("headline").value.trim(),
+        welcome_message: $("welcomeMessage").value.trim(),
+        occasion: $("occasion").value.trim(),
+        event_date: $("eventDate").value.trim(),
+        location: $("location").value.trim(),
+        whatsapp_number: $("whatsappNumber").value.trim(),
+        is_published: $("isPublished").checked
+      };
+      try {
+        const result = selectedEventId
+          ? await supabaseClient.from("guestbook_events").update(fields).eq("id", selectedEventId).select("id").single()
+          : await supabaseClient.from("guestbook_events").insert(fields).select("id").single();
+        if (result.error) throw result.error;
+        const savedEventId = result.data.id;
+        try {
+          await loadEvents(savedEventId);
+          setStatus("saveStatus", "Event saved successfully.", "success");
+        } catch (refreshError) {
+          selectedEventId = savedEventId;
+          $("detailsTitle").textContent = `Edit ${fields.honouree_name}`;
+          $("saveEventButton").textContent = "Update event";
+          $("cancelEditButton").hidden = false;
+          $("codesPanel").hidden = false;
+          console.error("Event saved but host event list could not refresh:", refreshError);
+          setStatus("saveStatus", refreshError instanceof Error
+            ? `Event saved, but the event list could not refresh: ${refreshError.message}`
+            : "Event saved, but the event list could not refresh. Reload this page.", "error");
+        }
+      } catch (error) {
+        console.error("Could not save event:", error);
+        setStatus("saveStatus", error instanceof Error ? `Event could not be saved: ${error.message}` : "Event could not be saved.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("codeForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!selectedEventId) return;
+      const button = $("generateCodesButton");
+      button.disabled = true;
+      setStatus("codeStatus", "Generating codes…");
+      try {
+        const result = await callManageCodes({
+          action: "generate",
+          event_id: selectedEventId,
+          count: Number($("codeCount").value)
+        });
+        generatedCodes = result.codes || [];
+        $("codeOutput").value = generatedCodes.map((item) => `${item.label}\t${item.code}`).join("\n");
+        $("copyCodesButton").disabled = generatedCodes.length === 0;
+        $("downloadCodesButton").disabled = generatedCodes.length === 0;
+        try {
+          await loadGuestCodes();
+          setStatus("codeStatus", `${generatedCodes.length} new codes generated. Copy or download them now; they cannot be viewed again.`, "success");
+        } catch (refreshError) {
+          console.error("Codes generated but code list could not refresh:", refreshError);
+          setStatus("codeStatus", refreshError instanceof Error
+            ? `${generatedCodes.length} codes were generated and are shown above, but the saved-code list could not refresh: ${refreshError.message} Copy or download them now.`
+            : `${generatedCodes.length} codes were generated and are shown above, but the saved-code list could not refresh. Copy or download them now.`, "error");
+        }
+      } catch (error) {
+        console.error("Could not generate guest codes:", error);
+        setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be generated.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("copyCodesButton").addEventListener("click", async () => {
+      if (!generatedCodes.length) return;
+      try {
+        await navigator.clipboard.writeText($("codeOutput").value);
+        setStatus("codeStatus", "Guest codes copied to clipboard.", "success");
+      } catch (error) {
+        console.error("Could not copy guest codes:", error);
+        $("codeOutput").focus();
+        $("codeOutput").select();
+        setStatus("codeStatus", "Automatic copy was unavailable. The codes are selected; copy them manually.", "error");
+      }
+    });
+
+    $("downloadCodesButton").addEventListener("click", () => {
+      if (!generatedCodes.length) return;
+      const csv = ["Guest,Code", ...generatedCodes.map((item) =>
+        `"${item.label.replace(/"/g, '""')}","${item.code}"`
+      )].join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "guest-access-codes.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $("refreshCodesButton").addEventListener("click", () => {
+      loadGuestCodes().catch((error) => {
+        console.error("Could not refresh guest codes:", error);
+        setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be refreshed.", "error");
+      });
+    });
+
+    supabaseClient.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        setStatus("loginStatus", `Authentication could not be initialized: ${error.message}`, "error");
+        return;
+      }
+      return updateHostUI(data.session);
+    }).catch((error) => {
+      console.error("Could not initialize host authentication:", error);
+      setStatus("loginStatus", "Host sign-in could not be initialized. Please reload this page.", "error");
+    });
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      void updateHostUI(session);
+    });
+  </script>
+</body>
+</html>

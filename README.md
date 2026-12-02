@@ -1,22 +1,30 @@
 # Good Things event guestbook
 
-This is a static GitHub Pages site backed by Supabase. Event details and guestbook notes are shared with all visitors. Host edits require a Supabase account that is explicitly authorized in `event_admins`.
+The site is hosted on GitHub Pages and uses Supabase for host authentication, event data, guest codes, notes, and private photo storage. Visitors first choose an event, then enter an individual code issued by the host.
 
-## Configure Supabase
+## Set up Supabase
 
-1. In Cloudflare Turnstile, create a managed widget for the hostname `gich77.github.io`. Put its site key in the `TURNSTILE_SITE_KEY` constant in `index.html`.
-2. In Supabase Dashboard → Edge Functions → Secrets, add the widget's secret as `TURNSTILE_SECRET_KEY`. Do not put the secret in the repository, browser code, or chat.
-3. From the repository root, deploy `supabase/functions/submit-guestbook-note/index.ts` with the Supabase CLI:
+1. In Cloudflare Turnstile, create a managed widget for `gich77.github.io` and set its public site key in `TURNSTILE_SITE_KEY` in `index.html`.
+2. In Supabase Dashboard → Edge Functions → Secrets, configure:
+   - `TURNSTILE_SECRET_KEY` — the Turnstile secret.
+   - `EVENT_CODE_SECRET` — a random secret of at least 32 bytes, used to HMAC guest codes before storage.
+   - `EVENT_ACCESS_TOKEN_SECRET` — a separate random secret of at least 32 bytes, used to sign short-lived event access tokens.
+
+   Never put these secrets or the Supabase service-role key in the repository, browser code, or chat.
+3. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). It creates the multi-event schema, migrates the existing event and its notes, removes anonymous database reads, and makes the photo bucket private. Existing guestbook photos remain associated with the migrated event.
+4. Deploy the Edge Functions from the repository root:
 
    ```sh
    supabase login
+   supabase functions deploy list-events --project-ref xzwrvhatxxdnjodnlgsb
+   supabase functions deploy verify-event-code --project-ref xzwrvhatxxdnjodnlgsb
+   supabase functions deploy get-event-content --project-ref xzwrvhatxxdnjodnlgsb
+   supabase functions deploy manage-guest-codes --project-ref xzwrvhatxxdnjodnlgsb
    supabase functions deploy submit-guestbook-note --project-ref xzwrvhatxxdnjodnlgsb
    ```
 
-   The accompanying [`config.toml`](./supabase/config.toml) disables JWT verification for this public function; it validates the site origin, Turnstile token, and input itself. Supabase supplies the service-role key to Edge Functions. Never copy that key into this repository or the browser.
-4. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). This removes direct anonymous note inserts and photo uploads; the Edge Function must be deployed first or visitors will not be able to submit notes.
-5. Ensure the host has an account in Supabase Authentication. The site exposes sign-in only; it has no public sign-up form. Disable project-wide sign-ups only if this Supabase project is dedicated to this site.
-6. Authorize the host by email, replacing the placeholder with the host's email address:
+   These functions verify access on the server. The shared code in `supabase/functions/_shared/` is bundled with each function. The Supabase service-role key is provided to Edge Functions by Supabase and must never be copied into the page.
+5. Ensure the host has an account in Supabase Authentication, then authorize that account:
 
    ```sql
    insert into public.event_admins (user_id)
@@ -25,9 +33,20 @@ This is a static GitHub Pages site backed by Supabase. Event details and guestbo
    on conflict (user_id) do nothing;
    ```
 
-7. The Supabase project URL and publishable key are configured in `index.html`. The publishable key is intended for browser use; never use a service-role key in the page. The row-level security policies in the SQL script are required for safety.
+   Replace the example email with the host’s address. The site has no public sign-up form.
+6. Open [`host.html`](./host.html) (the **Host tools** link on the visitor page opens it) and sign in with the authorized host account. Create an event from scratch or select an existing event to edit its honouree/name, headline, welcome message, occasion, date and time, location, WhatsApp recipient, and published status. Enter the WhatsApp recipient in international format; private congratulations open a prefilled WhatsApp message to this number, and the sender must tap **Send**.
+7. For a selected event, generate guest-code batches, then copy or download the CSV immediately. Plain codes are only shown at generation time; they cannot be viewed again and can be revoked individually.
+8. The project URL and public Supabase publishable key are configured in the pages. The publishable key is safe for browser use only because the SQL row-level security rules and Edge Functions enforce access.
 
-The event page, notes, names, and uploaded photos are public. Note submissions pass through the Edge Function, which verifies Cloudflare Turnstile tokens and enforces field and image checks, a hidden honeypot, a 2.5-second minimum form time, and a best-effort limit of 20 notes per source IP per 10 minutes. Only an HMAC hash of the source IP is stored, and expired rate-limit rows are purged after one day. Turnstile adds bot protection, but no CAPTCHA can prevent all abuse.
+The SQL update disables the old public-read setup. Apply the migration, deploy the Edge Functions, and publish the updated page in one planned cutover; the old page will not work correctly after the database lockdown.
+
+## Access and privacy
+
+The event selector publicly displays only each published event’s name and date. Event details, guestbook notes, and photos are returned only after the server verifies an individual guest code. Guest codes are reusable until revoked; access tokens are stored in the current browser tab and expire after 12 hours. Revoked codes stop authorizing further requests.
+
+Code verification is rate-limited to 8 attempts per event and source IP per 10 minutes. Guestbook submissions also require Turnstile and are validated for content, timing, file type, and size; a further best-effort limit of 20 submissions per source IP per 10 minutes applies. Rate-limit records store HMACs rather than raw IP addresses and are purged after one day.
+
+Visitors may send notes publicly or privately. Public notes and photos are stored for their selected event. Private notes are not stored; the site opens a prefilled WhatsApp message to that event’s configured host number, and the sender must tap **Send**. Photos for private messages must be attached in WhatsApp.
 
 Visitors can choose to send a note publicly or privately. Public notes (and any attached photo) are added to the guestbook. Private notes pass through the same submission checks, then open a prefilled WhatsApp chat to the host's configured number; the visitor must review the message and tap **Send** in WhatsApp. Private message text and photos are not saved to Supabase or the guestbook. Photos can be attached directly in WhatsApp. Configure the host number with its country code in the event editor.
 
@@ -35,8 +54,8 @@ Visitors can choose to send a note publicly or privately. Public notes (and any 
 
 The workflow in `.github/workflows/pages.yml` publishes the repository when changes are pushed to `main`.
 
-1. In the repository, open **Settings → Pages** and select **GitHub Actions** as the build and deployment source.
-2. Push the site to the `main` branch and wait for the Pages workflow to complete.
-3. The project site URL will be `https://gich77.github.io/The-Notenest/`. Add that URL to Supabase's allowed redirect URLs.
+1. In GitHub, open **Settings → Pages** and select **GitHub Actions** as the deployment source.
+2. Push the site to `main` and wait for the Pages workflow to complete.
+3. The public site URL is `https://gich77.github.io/The-Notenest/`. Add it to Supabase’s allowed redirect URLs.
 
-GitHub Pages sites are public. This project is intended to use a public repository, so the HTML source and publishable Supabase key will also be visible. Never commit passwords, service-role keys, or other secrets. Private-repository Pages availability depends on the GitHub plan.
+GitHub Pages sites are public. The HTML and publishable Supabase key are visible to visitors; never commit passwords, service-role keys, or other secrets.

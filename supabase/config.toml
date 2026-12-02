@@ -1,2 +1,14 @@
 [functions.submit-guestbook-note]
 verify_jwt = false
+
+[functions.list-events]
+verify_jwt = false
+
+[functions.verify-event-code]
+verify_jwt = false
+
+[functions.get-event-content]
+verify_jwt = false
+
+[functions.manage-guest-codes]
+verify_jwt = false

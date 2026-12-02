@@ -1,0 +1,62 @@
+import {
+  isUuid,
+  jsonResponse,
+  originResponse,
+  requireEventAccess,
+  supabase
+} from "../_shared/event-access.ts";
+
+Deno.serve(async (request) => {
+  const originResult = originResponse(request);
+  if (originResult) return originResult;
+  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed." }, 405);
+
+  let body: { event_id?: unknown; access_token?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Event access could not be verified." }, 401);
+  }
+  if (typeof body.event_id !== "string" || !isUuid(body.event_id) || typeof body.access_token !== "string") {
+    return jsonResponse({ error: "Event access could not be verified." }, 401);
+  }
+  const eventId = body.event_id;
+  const accessToken = body.access_token;
+
+  try {
+    const claims = await requireEventAccess(eventId, accessToken);
+    if (!claims) return jsonResponse({ error: "Your event access has expired. Enter your guest code again." }, 401);
+
+    const { data: event, error: eventError } = await supabase
+      .from("guestbook_events")
+      .select("id, honouree_name, headline, welcome_message, occasion, event_date, location, whatsapp_number")
+      .eq("id", eventId)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (eventError) throw eventError;
+    if (!event) return jsonResponse({ error: "This event is no longer available." }, 404);
+
+    const { data: messages, error: messagesError } = await supabase
+      .from("guestbook_messages")
+      .select("id, author_name, author_relation, message_text, photo_path, created_at")
+      .eq("event_id", eventId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (messagesError) throw messagesError;
+
+    const notes = await Promise.all((messages || []).map(async (message) => {
+      if (!message.photo_path) return { ...message, photo_url: null };
+      const { data, error } = await supabase.storage
+        .from("guestbook-photos")
+        .createSignedUrl(message.photo_path, 15 * 60);
+      if (error) throw error;
+      if (!data) throw new Error("A guestbook photo URL could not be created.");
+      return { ...message, photo_url: data.signedUrl };
+    }));
+
+    return jsonResponse({ event, messages: notes }, 200);
+  } catch (error) {
+    console.error("Could not load protected event content:", error);
+    return jsonResponse({ error: "Event content is temporarily unavailable. Please try again later." }, 500);
+  }
+});
