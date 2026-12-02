@@ -64,7 +64,7 @@
     .code-item small { color: var(--muted); }
     .code-item.revoked { opacity: .6; }
     .code-item button { padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: white; font-size: 11px; }
-    .code-output { min-height: 110px !important; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .code-output { min-height: 58px !important; font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: .12em; text-align: center; }
     .notice { margin: 0; padding: 12px; border-radius: 6px; color: var(--ink); background: #faedf0; font-size: 12px; line-height: 1.55; }
     footer { padding: 20px 0 27px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 
@@ -158,22 +158,18 @@
       </section>
 
       <section class="panel" id="codesPanel" aria-labelledby="codesTitle" hidden>
-        <div class="panel-heading"><div><div class="eyebrow">Guest access</div><h2 id="codesTitle">Access codes</h2></div></div>
-        <p class="notice">Generate unique codes for guests to enter this event. Codes are shown only once when generated, so copy or download them and share them privately. Revoke a code to prevent it being used again.</p>
+        <div class="panel-heading"><div><div class="eyebrow">Guest access</div><h2 id="codesTitle">Shared event code</h2></div></div>
+        <p class="notice">Create one code for everyone attending this event. It is shown only once, so copy it and share it privately. Creating a replacement invalidates the previous code; you can also revoke the current code at any time.</p>
         <form id="codeForm">
-          <div class="form-row">
-            <label class="field"><span>Number of codes (1–250)</span><input id="codeCount" type="number" min="1" max="250" value="25" required></label>
-            <div class="field"><span>Generate a batch</span><button class="button primary" id="generateCodesButton" type="submit">Generate guest codes</button></div>
-          </div>
+          <div class="field"><button class="button primary" id="generateCodesButton" type="submit">Create or replace shared code</button></div>
         </form>
-        <label class="field"><span>Newly generated codes</span><textarea class="code-output" id="codeOutput" readonly placeholder="Generated codes will appear here once."></textarea></label>
+        <label class="field"><span>New shared code</span><input class="code-output" id="codeOutput" readonly placeholder="The new code will appear here once."></label>
         <div class="actions">
-          <button class="button" id="copyCodesButton" type="button" disabled>Copy codes</button>
-          <button class="button" id="downloadCodesButton" type="button" disabled>Download CSV</button>
-          <button class="button" id="refreshCodesButton" type="button">Refresh code list</button>
+          <button class="button" id="copyCodeButton" type="button" disabled>Copy shared code</button>
+          <button class="button" id="refreshCodesButton" type="button">Refresh code status</button>
         </div>
         <p class="status" id="codeStatus" role="status" aria-live="polite"></p>
-        <div class="code-list" id="codeList" aria-label="Existing guest codes"></div>
+        <div class="code-list" id="codeList" aria-label="Shared event code history"></div>
       </section>
     </div>
   </main>
@@ -192,7 +188,7 @@
     let hostSession = null;
     let events = [];
     let selectedEventId = "";
-    let generatedCodes = [];
+    let generatedCode = "";
     let authCheckId = 0;
 
     function setStatus(id, message, kind = "") {
@@ -217,8 +213,9 @@
       $("codesPanel").hidden = true;
       setStatus("saveStatus", "");
       setStatus("codeStatus", "");
-      generatedCodes = [];
+      generatedCode = "";
       $("codeOutput").value = "";
+      $("copyCodeButton").disabled = true;
       $("codeList").replaceChildren();
     }
 
@@ -237,10 +234,9 @@
       $("saveEventButton").textContent = "Update event";
       $("cancelEditButton").hidden = false;
       $("codesPanel").hidden = false;
-      generatedCodes = [];
+      generatedCode = "";
       $("codeOutput").value = "";
-      $("copyCodesButton").disabled = true;
-      $("downloadCodesButton").disabled = true;
+      $("copyCodeButton").disabled = true;
       setStatus("saveStatus", "");
       loadGuestCodes().catch((error) => {
         console.error("Could not load guest-code list:", error);
@@ -301,7 +297,10 @@
         }
         list.append(row);
       });
-      setStatus("codeStatus", `${(result.codes || []).length} codes listed. Existing plain codes cannot be viewed again.`);
+      const activeCode = (result.codes || []).some((code) => !code.revoked_at);
+      setStatus("codeStatus", activeCode
+        ? "One shared event code is active. Its plain text cannot be viewed again."
+        : "No shared event code is active. Create one when you are ready to invite guests.");
     }
 
     async function callManageCodes(body) {
@@ -320,14 +319,14 @@
     }
 
     async function revokeGuestCode(codeId, label, button) {
-      if (!window.confirm(`Revoke ${label}? Guests using this code will lose access.`)) return;
+      if (!window.confirm(`Revoke the shared event code? Guests using it will lose access.`)) return;
       button.disabled = true;
       try {
         await callManageCodes({ action: "revoke", event_id: selectedEventId, code_id: codeId });
         await loadGuestCodes();
       } catch (error) {
         console.error("Could not revoke guest code:", error);
-        setStatus("codeStatus", error instanceof Error ? error.message : "This guest code could not be revoked.", "error");
+        setStatus("codeStatus", error instanceof Error ? error.message : "The shared event code could not be revoked.", "error");
         button.disabled = false;
       }
     }
@@ -449,58 +448,45 @@
       if (!selectedEventId) return;
       const button = $("generateCodesButton");
       button.disabled = true;
-      setStatus("codeStatus", "Generating codes…");
+      setStatus("codeStatus", "Creating the shared event code…");
       try {
         const result = await callManageCodes({
           action: "generate",
-          event_id: selectedEventId,
-          count: Number($("codeCount").value)
+          event_id: selectedEventId
         });
-        generatedCodes = result.codes || [];
-        $("codeOutput").value = generatedCodes.map((item) => `${item.label}\t${item.code}`).join("\n");
-        $("copyCodesButton").disabled = generatedCodes.length === 0;
-        $("downloadCodesButton").disabled = generatedCodes.length === 0;
+        const code = result.codes?.[0]?.code;
+        if (typeof code !== "string" || !code) throw new Error("The shared event code was not returned. Please refresh the code status.");
+        generatedCode = code;
+        $("codeOutput").value = code;
+        $("copyCodeButton").disabled = false;
         try {
           await loadGuestCodes();
-          setStatus("codeStatus", `${generatedCodes.length} new codes generated. Copy or download them now; they cannot be viewed again.`, "success");
+          setStatus("codeStatus", "Shared code created. Copy it now; it cannot be viewed again, and the previous code is no longer valid.", "success");
         } catch (refreshError) {
-          console.error("Codes generated but code list could not refresh:", refreshError);
+          console.error("Shared code created but code status could not refresh:", refreshError);
           setStatus("codeStatus", refreshError instanceof Error
-            ? `${generatedCodes.length} codes were generated and are shown above, but the saved-code list could not refresh: ${refreshError.message} Copy or download them now.`
-            : `${generatedCodes.length} codes were generated and are shown above, but the saved-code list could not refresh. Copy or download them now.`, "error");
+            ? `The shared code was created and is shown above, but code status could not refresh: ${refreshError.message} Copy the code now.`
+            : "The shared code was created and is shown above, but code status could not refresh. Copy the code now.", "error");
         }
       } catch (error) {
-        console.error("Could not generate guest codes:", error);
-        setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be generated.", "error");
+        console.error("Could not create the shared event code:", error);
+        setStatus("codeStatus", error instanceof Error ? error.message : "The shared event code could not be created.", "error");
       } finally {
         button.disabled = false;
       }
     });
 
-    $("copyCodesButton").addEventListener("click", async () => {
-      if (!generatedCodes.length) return;
+    $("copyCodeButton").addEventListener("click", async () => {
+      if (!generatedCode) return;
       try {
-        await navigator.clipboard.writeText($("codeOutput").value);
-        setStatus("codeStatus", "Guest codes copied to clipboard.", "success");
+        await navigator.clipboard.writeText(generatedCode);
+        setStatus("codeStatus", "Shared event code copied to clipboard.", "success");
       } catch (error) {
-        console.error("Could not copy guest codes:", error);
+        console.error("Could not copy the shared event code:", error);
         $("codeOutput").focus();
         $("codeOutput").select();
-        setStatus("codeStatus", "Automatic copy was unavailable. The codes are selected; copy them manually.", "error");
+        setStatus("codeStatus", "Automatic copy was unavailable. The code is selected; copy it manually.", "error");
       }
-    });
-
-    $("downloadCodesButton").addEventListener("click", () => {
-      if (!generatedCodes.length) return;
-      const csv = ["Guest,Code", ...generatedCodes.map((item) =>
-        `"${item.label.replace(/"/g, '""')}","${item.code}"`
-      )].join("\r\n");
-      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "guest-access-codes.csv";
-      link.click();
-      URL.revokeObjectURL(url);
     });
 
     $("refreshCodesButton").addEventListener("click", () => {

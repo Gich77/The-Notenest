@@ -79,6 +79,52 @@ create table if not exists public.event_guest_codes (
   unique (event_id, code_hash)
 );
 
+with active_codes as (
+  select
+    id,
+    row_number() over (partition by event_id order by created_at desc, id desc) as active_rank
+  from public.event_guest_codes
+  where revoked_at is null
+)
+update public.event_guest_codes as codes
+set revoked_at = now()
+from active_codes
+where codes.id = active_codes.id
+  and active_codes.active_rank > 1;
+
+create unique index if not exists event_guest_codes_one_active_per_event_idx
+  on public.event_guest_codes (event_id)
+  where revoked_at is null;
+
+create or replace function public.rotate_event_guest_code(p_event_id uuid, p_code_hash text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  new_code_id uuid;
+begin
+  if p_code_hash !~ '^[0-9a-f]{64}$' then
+    raise exception 'Invalid guest-code hash';
+  end if;
+
+  update public.event_guest_codes
+  set revoked_at = now()
+  where event_id = p_event_id
+    and revoked_at is null;
+
+  insert into public.event_guest_codes (event_id, label, code_hash)
+  values (p_event_id, 'Shared event code', p_code_hash)
+  returning id into new_code_id;
+
+  return new_code_id;
+end;
+$$;
+
+revoke all on function public.rotate_event_guest_code(uuid, text) from public, anon, authenticated;
+grant execute on function public.rotate_event_guest_code(uuid, text) to service_role;
+
 create or replace function public.is_event_admin()
 returns boolean
 language sql

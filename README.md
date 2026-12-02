@@ -1,6 +1,6 @@
 # Good Things event guestbook
 
-The site is hosted on GitHub Pages and uses Supabase for host authentication, event data, guest codes, notes, and private photo storage. Visitors first choose an event, then enter an individual code issued by the host.
+The site is hosted on GitHub Pages and uses Supabase for host authentication, event data, guest codes, notes, and private photo storage. Visitors first choose an event, then enter the shared code issued by the host for that event.
 
 ## Set up Supabase
 
@@ -12,6 +12,15 @@ The site is hosted on GitHub Pages and uses Supabase for host authentication, ev
 
    Never put these secrets or the Supabase service-role key in the repository, browser code, or chat.
 3. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). It creates the multi-event schema, migrates the existing event and its notes, removes anonymous database reads, and makes the photo bucket private. Existing guestbook photos remain associated with the migrated event.
+   For an existing installation moving from individual guest codes to one shared code, run this once to invalidate all previously issued codes:
+
+   ```sql
+   update public.event_guest_codes
+   set revoked_at = now()
+   where revoked_at is null;
+   ```
+
+   After deployment, create a new shared code from Host tools when you are ready to invite guests.
 4. Deploy the Edge Functions from the repository root:
 
    ```sh
@@ -35,14 +44,14 @@ The site is hosted on GitHub Pages and uses Supabase for host authentication, ev
 
    Replace the example email with the host’s address. The site has no public sign-up form.
 6. Open [`host.html`](./host.html) (the **Host tools** link on the visitor page opens it) and sign in with the authorized host account. Create an event from scratch or select an existing event to edit its honouree/name, headline, welcome message, occasion, date and time, location, WhatsApp recipient, and published status. Enter the WhatsApp recipient in international format; private congratulations open a prefilled WhatsApp message to this number, and the sender must tap **Send**.
-7. For a selected event, generate guest-code batches, then copy or download the CSV immediately. Plain codes are only shown at generation time; they cannot be viewed again and can be revoked individually.
+7. For a selected event, create one shared access code and give that same code to all guests. The plain code is shown only once, so copy it when created. Creating a replacement invalidates the previous code; the active code can also be revoked.
 8. The project URL and public Supabase publishable key are configured in the pages. The publishable key is safe for browser use only because the SQL row-level security rules and Edge Functions enforce access.
 
 The SQL update disables the old public-read setup. Apply the migration, deploy the Edge Functions, and publish the updated page in one planned cutover; the old page will not work correctly after the database lockdown.
 
 ## Access and privacy
 
-The event selector publicly displays only each published event’s name and date. Event details, guestbook notes, and photos are returned only after the server verifies an individual guest code. Guest codes are reusable until revoked; access tokens are stored in the current browser tab and expire after 12 hours. Revoked codes stop authorizing further requests.
+The event selector publicly displays only each published event’s name and date. Event details, guestbook notes, and photos are returned only after the server verifies the event’s shared guest code. The code is reusable until it is revoked or replaced; access tokens are stored in the current browser tab and expire after 12 hours. Revoked codes stop authorizing further requests.
 
 Code verification is rate-limited to 8 attempts per event and source IP per 10 minutes. Guestbook submissions also require Turnstile and are validated for content, timing, file type, and size; a further best-effort limit of 20 submissions per source IP per 10 minutes applies. Rate-limit records store HMACs rather than raw IP addresses and are purged after one day.
 

@@ -23,7 +23,7 @@ Deno.serve(async (request) => {
     const adminId = await requireEventAdmin(request);
     if (!adminId) return jsonResponse({ error: "Host sign-in is required." }, 401);
 
-    let body: { action?: unknown; event_id?: unknown; count?: unknown; code_id?: unknown };
+    let body: { action?: unknown; event_id?: unknown; code_id?: unknown };
     try {
       body = await request.json();
     } catch {
@@ -74,36 +74,16 @@ Deno.serve(async (request) => {
     if (body.action !== "generate") {
       return jsonResponse({ error: "Choose a supported guest-code action." }, 400);
     }
-    const requestedCount = body.count;
-    if (typeof requestedCount !== "number" || !Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 250) {
-      return jsonResponse({ error: "Generate between 1 and 250 guest codes at a time." }, 400);
-    }
-
-    const { count, error: countError } = await supabase
-      .from("event_guest_codes")
-      .select("id", { count: "exact", head: true })
-      .eq("event_id", eventId);
-    if (countError) throw countError;
-
-    const firstNumber = (count || 0) + 1;
-    const generated = await Promise.all(Array.from({ length: requestedCount }, async (_, index) => {
-      const code = generateCode();
-      return {
-        code,
-        label: `Guest ${String(firstNumber + index).padStart(3, "0")}`,
-        code_hash: await hashGuestCode(code)
-      };
-    }));
-    const rows = generated.map(({ label, code_hash }) => ({
-      event_id: eventId,
-      label,
-      code_hash
-    }));
-    const { error: insertError } = await supabase.from("event_guest_codes").insert(rows);
-    if (insertError) throw insertError;
+    const code = generateCode();
+    const { data: codeId, error: rotateError } = await supabase.rpc("rotate_event_guest_code", {
+      p_event_id: eventId,
+      p_code_hash: await hashGuestCode(code)
+    });
+    if (rotateError) throw rotateError;
+    if (typeof codeId !== "string") throw new Error("The shared event code was not saved.");
 
     return jsonResponse({
-      codes: generated.map(({ code, label }) => ({ code: `${code.slice(0, 5)}-${code.slice(5)}`, label }))
+      codes: [{ code: `${code.slice(0, 5)}-${code.slice(5)}`, label: "Shared event code" }]
     }, 200);
   } catch (error) {
     console.error("Could not manage event guest codes:", error);
