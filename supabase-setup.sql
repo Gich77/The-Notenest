@@ -26,9 +26,34 @@ create table if not exists public.guestbook_events (
   location text not null check (char_length(btrim(location)) between 1 and 100),
   whatsapp_number text not null default '' check (char_length(whatsapp_number) <= 20),
   is_published boolean not null default true,
+  theme_preset text not null default 'rose' check (theme_preset in ('rose', 'garden', 'ocean', 'sunset', 'lavender')),
+  font_theme text not null default 'classic' check (font_theme in ('classic', 'modern', 'elegant', 'rounded')),
+  custom_colors_enabled boolean not null default false,
+  custom_background_color text check (custom_background_color is null or custom_background_color ~ '^#[0-9A-Fa-f]{6}$'),
+  custom_surface_color text check (custom_surface_color is null or custom_surface_color ~ '^#[0-9A-Fa-f]{6}$'),
+  custom_text_color text check (custom_text_color is null or custom_text_color ~ '^#[0-9A-Fa-f]{6}$'),
+  custom_accent_color text check (custom_accent_color is null or custom_accent_color ~ '^#[0-9A-Fa-f]{6}$'),
+  poster_path text check (poster_path is null or (char_length(poster_path) <= 200 and poster_path like 'posters/%')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.guestbook_events
+  add column if not exists theme_preset text not null default 'rose'
+    check (theme_preset in ('rose', 'garden', 'ocean', 'sunset', 'lavender')),
+  add column if not exists font_theme text not null default 'classic'
+    check (font_theme in ('classic', 'modern', 'elegant', 'rounded')),
+  add column if not exists custom_colors_enabled boolean not null default false,
+  add column if not exists custom_background_color text
+    check (custom_background_color is null or custom_background_color ~ '^#[0-9A-Fa-f]{6}$'),
+  add column if not exists custom_surface_color text
+    check (custom_surface_color is null or custom_surface_color ~ '^#[0-9A-Fa-f]{6}$'),
+  add column if not exists custom_text_color text
+    check (custom_text_color is null or custom_text_color ~ '^#[0-9A-Fa-f]{6}$'),
+  add column if not exists custom_accent_color text
+    check (custom_accent_color is null or custom_accent_color ~ '^#[0-9A-Fa-f]{6}$'),
+  add column if not exists poster_path text
+    check (poster_path is null or (char_length(poster_path) <= 200 and poster_path like 'posters/%'));
 
 insert into public.guestbook_events (
   legacy_event_id, honouree_name, headline, welcome_message, occasion,

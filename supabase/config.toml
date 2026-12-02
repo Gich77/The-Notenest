@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.manage-guest-codes]
 verify_jwt = false
+
+[functions.manage-event-poster]
+verify_jwt = false

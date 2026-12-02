@@ -51,6 +51,10 @@
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .check-row { display: flex; align-items: center; gap: 9px; margin: 16px 0; font-size: 13px; font-weight: 700; }
     .check-row input { width: 17px; height: 17px; margin: 0; accent-color: var(--plum); }
+    .appearance-box { margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+    .appearance-box h3 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 400; }
+    .color-input { min-height: 46px; padding: 5px !important; }
+    .poster-preview { display: block; max-width: 100%; max-height: 300px; margin-top: 14px; border: 1px solid var(--line); border-radius: 6px; object-fit: contain; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 18px; }
     .button { min-height: 42px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: white; font-size: 12px; font-weight: 750; }
     .button.primary { border-color: var(--plum); color: white; background: var(--plum); }
@@ -148,6 +152,42 @@
               <small class="hint">Use the recipient’s international number (for example, +254700000000). Private notes are not saved on the public guestbook; WhatsApp opens with the message ready, and the sender taps Send.</small>
             </label>
           </div>
+          <div class="appearance-box">
+            <h3>Event page appearance</h3>
+            <p class="hint">Guests see these choices after entering the event code. The optional poster replaces the page illustration.</p>
+            <div class="form-row">
+              <label class="field"><span>Colour palette</span>
+                <select id="themePreset">
+                  <option value="rose">Rose and plum</option>
+                  <option value="garden">Garden</option>
+                  <option value="ocean">Ocean</option>
+                  <option value="sunset">Sunset</option>
+                  <option value="lavender">Lavender</option>
+                </select>
+              </label>
+              <label class="field"><span>Font style</span>
+                <select id="fontTheme">
+                  <option value="classic">Classic</option>
+                  <option value="modern">Modern</option>
+                  <option value="elegant">Elegant</option>
+                  <option value="rounded">Rounded</option>
+                </select>
+              </label>
+            </div>
+            <label class="check-row"><input id="customColorsEnabled" type="checkbox"> Use my own colours instead</label>
+            <div id="customColorFields" hidden>
+              <div class="form-row">
+                <label class="field"><span>Page background</span><input class="color-input" id="customBackgroundColor" type="color" value="#fbf5f7"></label>
+                <label class="field"><span>Card background</span><input class="color-input" id="customSurfaceColor" type="color" value="#fffdfd"></label>
+              </div>
+              <div class="form-row">
+                <label class="field"><span>Text colour</span><input class="color-input" id="customTextColor" type="color" value="#392532"></label>
+                <label class="field"><span>Accent colour</span><input class="color-input" id="customAccentColor" type="color" value="#633b57"></label>
+              </div>
+              <small class="hint">For readability, text and accent colours must have at least 4.5:1 contrast against both backgrounds.</small>
+              <p class="status" id="customColorStatus" role="status" aria-live="polite"></p>
+            </div>
+          </div>
           <label class="check-row"><input id="isPublished" type="checkbox" checked> Publish this event on the guest event selector</label>
           <div class="actions">
             <button class="button primary" id="saveEventButton" type="submit">Create event</button>
@@ -155,6 +195,18 @@
           </div>
           <p class="status" id="saveStatus" role="status" aria-live="polite"></p>
         </form>
+      </section>
+
+      <section class="panel" id="posterPanel" aria-labelledby="posterTitle" hidden>
+        <div class="panel-heading"><div><div class="eyebrow">Optional artwork</div><h2 id="posterTitle">Event poster</h2></div></div>
+        <p class="hint">Upload a JPG, PNG, WebP, or GIF up to 2 MB. It is stored privately and only shown to guests after their code is accepted.</p>
+        <label class="field"><span>Choose poster</span><input id="posterFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+        <div class="actions">
+          <button class="button primary" id="uploadPosterButton" type="button">Upload poster</button>
+          <button class="button" id="removePosterButton" type="button" hidden>Remove poster</button>
+        </div>
+        <img class="poster-preview" id="posterPreview" alt="Current event poster" hidden>
+        <p class="status" id="posterStatus" role="status" aria-live="polite"></p>
       </section>
 
       <section class="panel" id="codesPanel" aria-labelledby="codesTitle" hidden>
@@ -176,6 +228,7 @@
   <footer class="page">Keep event details and guest codes private. The public page shows only published event names and dates before a guest enters a valid code.</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="event-theme.js"></script>
   <script>
     const SUPABASE_URL = "https://xzwrvhatxxdnjodnlgsb.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_l52cKvcvZTODVrctJ7hl2A_xwvebBlI";
@@ -211,8 +264,17 @@
       $("saveEventButton").textContent = "Create event";
       $("cancelEditButton").hidden = true;
       $("codesPanel").hidden = true;
+      $("posterPanel").hidden = true;
+      $("posterPreview").hidden = true;
+      $("posterPreview").removeAttribute("src");
+      $("posterFile").value = "";
+      $("removePosterButton").hidden = true;
       setStatus("saveStatus", "");
       setStatus("codeStatus", "");
+      setStatus("posterStatus", "");
+      $("customColorsEnabled").checked = false;
+      $("customColorFields").hidden = true;
+      setStatus("customColorStatus", "");
       generatedCode = "";
       $("codeOutput").value = "";
       $("copyCodeButton").disabled = true;
@@ -230,14 +292,28 @@
       $("location").value = event.location;
       $("whatsappNumber").value = event.whatsapp_number || "";
       $("isPublished").checked = event.is_published;
+      $("themePreset").value = event.theme_preset || "rose";
+      $("fontTheme").value = event.font_theme || "classic";
+      $("customColorsEnabled").checked = event.custom_colors_enabled === true;
+      $("customBackgroundColor").value = event.custom_background_color || "#fbf5f7";
+      $("customSurfaceColor").value = event.custom_surface_color || "#fffdfd";
+      $("customTextColor").value = event.custom_text_color || "#392532";
+      $("customAccentColor").value = event.custom_accent_color || "#633b57";
+      updateCustomColorFields();
       $("detailsTitle").textContent = `Edit ${event.honouree_name}`;
       $("saveEventButton").textContent = "Update event";
       $("cancelEditButton").hidden = false;
       $("codesPanel").hidden = false;
+      $("posterPanel").hidden = false;
+      $("posterFile").value = "";
       generatedCode = "";
       $("codeOutput").value = "";
       $("copyCodeButton").disabled = true;
       setStatus("saveStatus", "");
+      loadPosterPreview().catch((error) => {
+        console.error("Could not load poster preview:", error);
+        setStatus("posterStatus", error instanceof Error ? error.message : "The poster preview could not be loaded.", "error");
+      });
       loadGuestCodes().catch((error) => {
         console.error("Could not load guest-code list:", error);
         setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be loaded.", "error");
@@ -247,7 +323,7 @@
     async function loadEvents(preferredId = "") {
       const { data, error } = await supabaseClient
         .from("guestbook_events")
-        .select("id, honouree_name, headline, welcome_message, occasion, event_date, location, whatsapp_number, is_published")
+        .select("id, honouree_name, headline, welcome_message, occasion, event_date, location, whatsapp_number, is_published, theme_preset, font_theme, custom_colors_enabled, custom_background_color, custom_surface_color, custom_text_color, custom_accent_color, poster_path")
         .order("created_at", { ascending: false });
       if (error) throw error;
       events = data || [];
@@ -413,8 +489,26 @@
         event_date: $("eventDate").value.trim(),
         location: $("location").value.trim(),
         whatsapp_number: $("whatsappNumber").value.trim(),
-        is_published: $("isPublished").checked
+        is_published: $("isPublished").checked,
+        theme_preset: $("themePreset").value,
+        font_theme: $("fontTheme").value,
+        custom_colors_enabled: $("customColorsEnabled").checked,
+        custom_background_color: $("customBackgroundColor").value,
+        custom_surface_color: $("customSurfaceColor").value,
+        custom_text_color: $("customTextColor").value,
+        custom_accent_color: $("customAccentColor").value
       };
+      if (fields.custom_colors_enabled && !window.NoteNestTheme.readableCustomColors({
+        background: fields.custom_background_color,
+        surface: fields.custom_surface_color,
+        text: fields.custom_text_color,
+        accent: fields.custom_accent_color
+      })) {
+        button.disabled = false;
+        setStatus("customColorStatus", "Improve contrast: text and accent colours must each reach 4.5:1 against both backgrounds.", "error");
+        setStatus("saveStatus", "The custom colours are not readable enough to save.", "error");
+        return;
+      }
       try {
         const result = selectedEventId
           ? await supabaseClient.from("guestbook_events").update(fields).eq("id", selectedEventId).select("id").single()
@@ -494,6 +588,119 @@
         console.error("Could not refresh guest codes:", error);
         setStatus("codeStatus", error instanceof Error ? error.message : "Guest codes could not be refreshed.", "error");
       });
+    });
+
+    function updateCustomColorFields() {
+      const enabled = $("customColorsEnabled").checked;
+      $("customColorFields").hidden = !enabled;
+      if (!enabled) {
+        setStatus("customColorStatus", "");
+        return;
+      }
+      const readable = window.NoteNestTheme.readableCustomColors({
+        background: $("customBackgroundColor").value,
+        surface: $("customSurfaceColor").value,
+        text: $("customTextColor").value,
+        accent: $("customAccentColor").value
+      });
+      setStatus("customColorStatus", readable
+        ? "Colour contrast is sufficient."
+        : "Improve contrast: text and accent colours must each reach 4.5:1 against both backgrounds.", readable ? "success" : "error");
+    }
+
+    async function callPosterManager(action, file = null, eventId = selectedEventId) {
+      if (!hostSession || !eventId) throw new Error("Select an event before managing its poster.");
+      const session = hostSession;
+      const headers = {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${session.access_token}`
+      };
+      let body;
+      if (file) {
+        body = new FormData();
+        body.set("action", action);
+        body.set("event_id", eventId);
+        body.set("poster", file, file.name);
+      } else {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify({ action, event_id: eventId });
+      }
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/manage-event-poster`, {
+        method: "POST",
+        headers,
+        body
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "The poster could not be managed. Please try again.");
+      return result;
+    }
+
+    async function loadPosterPreview() {
+      if (!selectedEventId || !hostSession) return;
+      const eventId = selectedEventId;
+      const result = await callPosterManager("preview", null, eventId);
+      if (selectedEventId !== eventId) return;
+      $("posterPreview").hidden = !result.poster_url;
+      if (result.poster_url) $("posterPreview").src = result.poster_url;
+      else $("posterPreview").removeAttribute("src");
+      $("removePosterButton").hidden = !result.poster_url;
+      setStatus("posterStatus", result.poster_url ? "Current poster preview." : "No poster uploaded for this event.");
+    }
+
+    $("customColorsEnabled").addEventListener("change", updateCustomColorFields);
+    ["customBackgroundColor", "customSurfaceColor", "customTextColor", "customAccentColor"].forEach((id) => {
+      $(id).addEventListener("input", updateCustomColorFields);
+    });
+
+    $("uploadPosterButton").addEventListener("click", async () => {
+      const file = $("posterFile").files[0];
+      if (!file) {
+        setStatus("posterStatus", "Choose an image to upload first.", "error");
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        setStatus("posterStatus", "Choose a JPG, PNG, WebP, or GIF image up to 2 MB.", "error");
+        return;
+      }
+      const button = $("uploadPosterButton");
+      const eventId = selectedEventId;
+      button.disabled = true;
+      setStatus("posterStatus", "Uploading poster…");
+      try {
+        const result = await callPosterManager("upload", file, eventId);
+        if (selectedEventId !== eventId) return;
+        $("posterPreview").src = result.poster_url;
+        $("posterPreview").hidden = false;
+        $("removePosterButton").hidden = false;
+        $("posterFile").value = "";
+        setStatus("posterStatus", result.warning || "Poster uploaded. It will replace the hero illustration for event guests.", result.warning ? "error" : "success");
+      } catch (error) {
+        console.error("Could not upload event poster:", error);
+        setStatus("posterStatus", error instanceof Error ? error.message : "The poster could not be uploaded.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("removePosterButton").addEventListener("click", async () => {
+      if (!window.confirm("Remove this event poster? Guests will see the original illustration again.")) return;
+      const button = $("removePosterButton");
+      const eventId = selectedEventId;
+      button.disabled = true;
+      setStatus("posterStatus", "Removing poster…");
+      try {
+        const result = await callPosterManager("remove", null, eventId);
+        if (selectedEventId !== eventId) return;
+        $("posterPreview").removeAttribute("src");
+        $("posterPreview").hidden = true;
+        button.hidden = true;
+        setStatus("posterStatus", result.warning || "Poster removed.", result.warning ? "error" : "success");
+      } catch (error) {
+        console.error("Could not remove event poster:", error);
+        setStatus("posterStatus", error instanceof Error ? error.message : "The poster could not be removed.", "error");
+      } finally {
+        button.disabled = false;
+      }
     });
 
     supabaseClient.auth.getSession().then(({ data, error }) => {

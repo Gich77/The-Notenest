@@ -11,7 +11,7 @@ The site is hosted on GitHub Pages and uses Supabase for host authentication, ev
    - `EVENT_ACCESS_TOKEN_SECRET` — a separate random secret of at least 32 bytes, used to sign short-lived event access tokens.
 
    Never put these secrets or the Supabase service-role key in the repository, browser code, or chat.
-3. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). It creates the multi-event schema, migrates the existing event and its notes, removes anonymous database reads, and makes the photo bucket private. Existing guestbook photos remain associated with the migrated event.
+3. In the Supabase SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). It creates the multi-event schema, migrates the existing event and its notes, removes anonymous database reads, and makes the photo bucket private. Existing guestbook photos remain associated with the migrated event. If the multi-event setup is already installed, run the updated SQL again to add event appearance settings.
    For an existing installation moving from individual guest codes to one shared code, run this once to invalidate all previously issued codes:
 
    ```sql
@@ -29,6 +29,7 @@ The site is hosted on GitHub Pages and uses Supabase for host authentication, ev
    supabase functions deploy verify-event-code --project-ref xzwrvhatxxdnjodnlgsb
    supabase functions deploy get-event-content --project-ref xzwrvhatxxdnjodnlgsb
    supabase functions deploy manage-guest-codes --project-ref xzwrvhatxxdnjodnlgsb
+   supabase functions deploy manage-event-poster --project-ref xzwrvhatxxdnjodnlgsb
    supabase functions deploy submit-guestbook-note --project-ref xzwrvhatxxdnjodnlgsb
    ```
 
@@ -44,8 +45,9 @@ The site is hosted on GitHub Pages and uses Supabase for host authentication, ev
 
    Replace the example email with the host’s address. The site has no public sign-up form.
 6. Open [`host.html`](./host.html) (the **Host tools** link on the visitor page opens it) and sign in with the authorized host account. Create an event from scratch or select an existing event to edit its honouree/name, headline, welcome message, occasion, date and time, location, WhatsApp recipient, and published status. Enter the WhatsApp recipient in international format; private congratulations open a prefilled WhatsApp message to this number, and the sender must tap **Send**.
-7. For a selected event, create one shared access code and give that same code to all guests. The plain code is shown only once, so copy it when created. Creating a replacement invalidates the previous code; the active code can also be revoked.
-8. The project URL and public Supabase publishable key are configured in the pages. The publishable key is safe for browser use only because the SQL row-level security rules and Edge Functions enforce access.
+7. For a selected event, customize its guest page with a curated colour palette and font, or enable custom colours with the required readable contrast. Optionally upload a JPG, PNG, WebP, or GIF poster (up to 2 MB); it replaces the illustration and remains in private storage. The appearance controls are saved with the event. Guests see the settings and a short-lived poster URL only after their event code is verified.
+8. For a selected event, create one shared access code and give that same code to all guests. The plain code is shown only once, so copy it when created. Creating a replacement invalidates the previous code; the active code can also be revoked.
+9. The project URL and public Supabase publishable key are configured in the pages. The publishable key is safe for browser use only because the SQL row-level security rules and Edge Functions enforce access.
 
 The SQL update disables the old public-read setup. Apply the migration, deploy the Edge Functions, and publish the updated page in one planned cutover; the old page will not work correctly after the database lockdown.
 
