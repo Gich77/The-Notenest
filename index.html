@@ -219,7 +219,7 @@
     <section class="event-picker" id="eventPicker" aria-labelledby="eventPickerTitle">
       <div class="eyebrow">Good things are happening</div>
       <h1 id="eventPickerTitle">Choose your event.</h1>
-      <p>Select the event you’re attending, then enter the personal guest code you received from the host.</p>
+      <p>Select the event you’re attending, then enter the shared guest code provided by the host.</p>
       <div class="event-options" id="eventOptions" aria-label="Available events"></div>
       <p class="event-picker-status" id="eventPickerStatus" role="status" aria-live="polite"></p>
     </section>
@@ -313,7 +313,7 @@
     <form class="dialog-inner" id="accessForm">
       <div class="dialog-head"><div><div class="eyebrow">Guest access</div><h2>Enter your code</h2></div><button class="close-button" type="button" data-close="accessDialog" aria-label="Close">×</button></div>
       <p class="event-access-note" id="accessEventName"></p>
-      <label class="field"><span>Your personal guest code</span><input id="guestCode" autocomplete="one-time-code" autocapitalize="characters" maxlength="12" required></label>
+      <label class="field"><span>Shared guest code</span><input id="guestCode" autocomplete="one-time-code" autocapitalize="characters" maxlength="12" required></label>
       <p class="form-error" id="accessError" role="alert"></p>
       <button class="submit-button" type="submit">Open this event</button>
     </form>
