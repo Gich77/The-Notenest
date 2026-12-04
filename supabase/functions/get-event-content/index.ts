@@ -6,6 +6,15 @@ import {
   supabase
 } from "../_shared/event-access.ts";
 
+type GuestbookMessage = {
+  id: string;
+  author_name: string;
+  author_relation: string;
+  message_text: string;
+  photo_path: string | null;
+  created_at: string;
+};
+
 Deno.serve(async (request) => {
   const originResult = originResponse(request);
   if (originResult) return originResult;
@@ -54,7 +63,7 @@ Deno.serve(async (request) => {
       .limit(100);
     if (messagesError) throw messagesError;
 
-    const notes = await Promise.all((messages || []).map(async (message) => {
+    const notes = await Promise.all((messages || []).map(async (message: GuestbookMessage) => {
       if (!message.photo_path) return { ...message, photo_url: null };
       const { data, error } = await supabase.storage
         .from("guestbook-photos")
